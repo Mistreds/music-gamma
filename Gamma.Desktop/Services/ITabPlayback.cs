@@ -1,0 +1,36 @@
+using Gamma.Core.Audio;
+
+namespace Gamma.Desktop.Services;
+
+/// <summary>
+/// Desktop playback seam. Sequence timing lives in <see cref="IGuitarAudioEngine"/>;
+/// the player bar supplies MIDI and listens for the current index.
+/// </summary>
+public interface ITabPlayback
+{
+    event Action<int>? IndexChanged;
+
+    ValueTask PlaySessionAsync(CancellationToken cancellationToken = default);
+
+    ValueTask StopSessionAsync(CancellationToken cancellationToken = default);
+
+    void Pause();
+
+    void Pluck(int midi, double durationSeconds);
+
+    void Click(bool accent);
+
+    void SetMusicVolume(double volume);
+
+    void SetMetronome(bool enabled);
+
+    void SetClickSounds(IReadOnlyList<string> soundIds);
+
+    void PreviewClick(string soundId);
+
+    void BeginSequence(IReadOnlyList<int> midiNotes, double bpm, bool loop, bool resume);
+
+    void SetTempo(double bpm);
+
+    void SetLoop(bool loop);
+}

@@ -1,0 +1,79 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Gamma.Desktop.ViewModels"
+        xmlns:views="using:Gamma.Desktop.Views"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="1280" d:DesignHeight="800"
+        x:Class="Gamma.Desktop.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        x:CompileBindings="True"
+        Icon="/Assets/avalonia-logo.ico"
+        Title="GAMMA"
+        Width="1280" Height="800"
+        MinWidth="960" MinHeight="640">
+
+    <Design.DataContext>
+        <vm:MainWindowViewModel/>
+    </Design.DataContext>
+
+    <Grid RowDefinitions="Auto,*,Auto">
+        <Border Grid.Row="0" Classes="bar" BorderThickness="0,0,0,1">
+            <Grid ColumnDefinitions="*,Auto,Auto">
+                <StackPanel Spacing="2" VerticalAlignment="Center">
+                    <TextBlock FontSize="18" FontWeight="Bold" Text="GAMMA"/>
+                    <TextBlock Classes="muted" Text="Ноты, лады, гаммы и пентатоника. Гриф + таб с проигрыванием."/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="0,0,12,0" VerticalAlignment="Center">
+                    <Button Classes="chip" VerticalAlignment="Center"
+                            Content="Экспорт в seed.sql"
+                            Command="{Binding ExportSeedCommand}"/>
+                    <TextBlock Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="220"
+                               Text="{Binding ExportStatus}"/>
+                </StackPanel>
+                <ItemsControl Grid.Column="2" ItemsSource="{Binding Themes}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel Orientation="Horizontal"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:SelectableItem">
+                            <Button Classes="chip" Classes.selected="{Binding IsSelected}"
+                                    Margin="0,0,6,6"
+                                    Command="{Binding SelectCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Ellipse Width="12" Height="12"
+                                             Fill="{Binding Swatch}"
+                                             Stroke="{DynamicResource ThemeLineBrush}"/>
+                                    <TextBlock Text="{Binding Label}"/>
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="1" ColumnDefinitions="300,*" MinHeight="0">
+            <Border Grid.Column="0" BorderBrush="{DynamicResource ThemeLineBrush}" BorderThickness="0,0,1,0"
+                    Background="{DynamicResource ThemePanelBrush}">
+                <views:CatalogView DataContext="{Binding Catalog}"/>
+            </Border>
+            <Grid Grid.Column="1" MinHeight="0">
+                <TextBlock Margin="20" Classes="muted" Text="Загрузка…" IsVisible="{Binding IsLoading}"/>
+                <TransitioningContentControl Content="{Binding Workspace}" IsVisible="{Binding HasWorkspace}">
+                    <TransitioningContentControl.PageTransition>
+                        <CrossFade Duration="0:0:0.18"/>
+                    </TransitioningContentControl.PageTransition>
+                </TransitioningContentControl>
+            </Grid>
+        </Grid>
+
+        <StackPanel Grid.Row="2">
+            <TextBlock Margin="16,8,16,0" Foreground="{DynamicResource ThemeDangerBrush}"
+                       TextWrapping="Wrap" Text="{Binding BannerText}"/>
+            <views:PlayerBarView DataContext="{Binding Player}"/>
+        </StackPanel>
+    </Grid>
+</Window>

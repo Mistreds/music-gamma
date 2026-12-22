@@ -1,0 +1,23 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Gamma.Desktop.ViewModels"
+             xmlns:views="using:Gamma.Desktop.Views"
+             x:Class="Gamma.Desktop.Views.PositionWorkspaceView"
+             x:DataType="vm:PositionWorkspaceViewModel"
+             x:CompileBindings="True">
+  <ScrollViewer>
+    <StackPanel Margin="16,16,20,24" Spacing="16">
+      <StackPanel Spacing="6">
+        <CheckBox Content="Режим правки (БД)" IsChecked="{Binding IsEditMode, Mode=TwoWay}"/>
+        <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding IsEditMode}"
+                   Text="Клик по ладу включает или выключает ноту позиции и сразу пишет её в базу. Ноты гаммы и ступени меняются в карточке сверху. Таб, тексты и уроки сохраняются своими кнопками."/>
+      </StackPanel>
+      <views:KnowledgeView DataContext="{Binding Knowledge}"/>
+      <views:FretboardView DataContext="{Binding Fretboard}"/>
+      <views:TabStaffView DataContext="{Binding Tab}"/>
+      <views:NoteAtlasView DataContext="{Binding Atlas}"/>
+      <views:TheoryView DataContext="{Binding Theory}"/>
+      <TextBlock Foreground="{DynamicResource ThemePlayBrush}" TextWrapping="Wrap" Text="{Binding StatusMessage}"/>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

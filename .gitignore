@@ -1,0 +1,25 @@
+# .NET build and test output
+[Bb]in/
+[Oo]bj/
+artifacts/
+TestResults/
+*.binlog
+*.user
+*.suo
+
+# Local editor settings
+.idea/
+.vs/
+.vscode/
+*.DotSettings.user
+
+# Local SQLite data and journals. Data/seed.sql stays in source control.
+gamma.db
+gamma.db-*
+
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12

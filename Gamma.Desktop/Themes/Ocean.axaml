@@ -1,0 +1,16 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <SolidColorBrush x:Key="ThemeBgBrush" Color="#0c141c"/>
+  <SolidColorBrush x:Key="ThemePanelBrush" Color="#13202c"/>
+  <SolidColorBrush x:Key="ThemePanel2Brush" Color="#1a2c3c"/>
+  <SolidColorBrush x:Key="ThemeInkBrush" Color="#e4eef4"/>
+  <SolidColorBrush x:Key="ThemeMutedBrush" Color="#8aa0b0"/>
+  <SolidColorBrush x:Key="ThemeLineBrush" Color="#2a4050"/>
+  <SolidColorBrush x:Key="ThemeAccentBrush" Color="#3db8c8"/>
+  <SolidColorBrush x:Key="ThemeAccentInkBrush" Color="#062028"/>
+  <SolidColorBrush x:Key="ThemeScaleBrush" Color="#7ec8e8"/>
+  <SolidColorBrush x:Key="ThemePlayBrush" Color="#f0d090"/>
+  <SolidColorBrush x:Key="ThemeDangerBrush" Color="#e08070"/>
+  <SolidColorBrush x:Key="ThemeFretInBrush" Color="#1a3848"/>
+  <SolidColorBrush x:Key="ThemeFretInLineBrush" Color="#3a6070"/>
+</ResourceDictionary>

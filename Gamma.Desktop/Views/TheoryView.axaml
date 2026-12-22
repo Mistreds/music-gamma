@@ -1,0 +1,72 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Gamma.Desktop.ViewModels"
+             x:Class="Gamma.Desktop.Views.TheoryView"
+             x:DataType="vm:TheoryEditorViewModel"
+             x:CompileBindings="True">
+  <Expander IsExpanded="False">
+    <Expander.Header>
+      <TextBlock Text="{Binding Header}"/>
+    </Expander.Header>
+    <StackPanel Spacing="12" Margin="0,8,0,0">
+      <TextBlock TextWrapping="Wrap">
+        <Run FontWeight="SemiBold" Text="Формула. "/>
+        <Run Text="{Binding Formula}"/>
+      </TextBlock>
+      <TextBlock TextWrapping="Wrap">
+        <Run FontWeight="SemiBold" Text="Шаги. "/>
+        <Run Text="{Binding Intervals}"/>
+      </TextBlock>
+      <TextBlock TextWrapping="Wrap">
+        <Run FontWeight="SemiBold" Text="Остов аккорда. "/>
+        <Run Text="{Binding Skeleton}"/>
+      </TextBlock>
+      <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Relative}" IsVisible="{Binding HasRelative}"/>
+
+      <StackPanel Spacing="8" IsVisible="{Binding HasTriads}">
+        <TextBlock Classes="section" Text="Диатонические трезвучия"/>
+        <ItemsControl ItemsSource="{Binding Triads}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel Orientation="Horizontal"/>
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:TriadItem">
+              <Border Width="140" Margin="0,0,8,8" Padding="10" CornerRadius="8"
+                      Background="{DynamicResource ThemePanel2Brush}"
+                      BorderBrush="{DynamicResource ThemeLineBrush}" BorderThickness="1">
+                <StackPanel Spacing="4">
+                  <TextBlock FontWeight="Bold" Text="{Binding Roman}"/>
+                  <TextBlock Text="{Binding Name}"/>
+                  <TextBlock Classes="muted" FontFamily="Cascadia Mono, Consolas, monospace" Text="{Binding Detail}"/>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                   Text="I–IV–V — тоника, субдоминанта, доминанта. В миноре чаще i–bVI–bVII или i–iv–V (гармонический)."/>
+      </StackPanel>
+      <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding MissingTriads}"
+                 Text="У этой гаммы не семь ступеней, поэтому классические диатонические трезвучия не строятся. Смотри ступени и остов: куда сажать сильные доли."/>
+
+      <ItemsControl ItemsSource="{Binding Lessons}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:LessonEditViewModel">
+            <StackPanel Spacing="6" Margin="0,0,0,12">
+              <TextBlock Classes="section" Text="{Binding Title}" IsVisible="{Binding !IsEditMode}"/>
+              <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Body}" IsVisible="{Binding !IsEditMode}"/>
+              <TextBox Text="{Binding Title, Mode=TwoWay}" IsVisible="{Binding IsEditMode}"/>
+              <TextBox AcceptsReturn="True" TextWrapping="Wrap" MinHeight="80"
+                       Text="{Binding Body, Mode=TwoWay}" IsVisible="{Binding IsEditMode}"/>
+              <Button Classes="chip" Content="Сохранить урок" HorizontalAlignment="Left"
+                      Command="{Binding SaveCommand}" IsVisible="{Binding IsEditMode}"/>
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <TextBlock Foreground="{DynamicResource ThemePlayBrush}" TextWrapping="Wrap" Text="{Binding StatusMessage}"/>
+    </StackPanel>
+  </Expander>
+</UserControl>

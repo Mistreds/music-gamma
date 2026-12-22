@@ -1,0 +1,48 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Gamma.Desktop.ViewModels"
+             xmlns:conv="using:Gamma.Desktop.Converters"
+             x:Class="Gamma.Desktop.Views.PlayerBarView"
+             x:DataType="vm:PlayerBarViewModel"
+             x:CompileBindings="True">
+  <Border Classes="bar" BorderThickness="0,1,0,0">
+    <WrapPanel Orientation="Horizontal" ItemSpacing="12" LineSpacing="8" VerticalAlignment="Center">
+      <Button Classes="play" Classes.primary="{Binding IsPlaying, Converter={x:Static conv:InverseBoolConverter.Instance}}"
+              MinWidth="96"
+              Content="{Binding PlayPauseText}"
+              Command="{Binding TogglePlayPauseCommand}"/>
+      <Button Classes="play" Content="Стоп" Command="{Binding StopCommand}"/>
+      <StackPanel Spacing="2" MinWidth="160" VerticalAlignment="Center">
+        <TextBlock Classes="muted" Text="{Binding TempoText}"/>
+        <Slider Minimum="48" Maximum="160" TickFrequency="1" IsSnapToTickEnabled="True"
+                Value="{Binding Bpm, Mode=TwoWay}"/>
+      </StackPanel>
+      <StackPanel Spacing="2" MinWidth="160" VerticalAlignment="Center">
+        <TextBlock Classes="muted" Text="{Binding VolumeText}"/>
+        <Slider Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True"
+                Value="{Binding MusicVolumePercent, Mode=TwoWay}"/>
+      </StackPanel>
+      <CheckBox Content="Петля" IsChecked="{Binding Loop, Mode=TwoWay}" VerticalAlignment="Center"/>
+      <CheckBox Content="Метроном" IsChecked="{Binding Metronome, Mode=TwoWay}" VerticalAlignment="Center"/>
+      <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+        <TextBlock Classes="muted" VerticalAlignment="Center" Text="Звуки"/>
+        <ItemsControl ItemsSource="{Binding ClickSounds}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Horizontal" Spacing="6"/>
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:SelectableItem">
+              <Button Classes="chip" Classes.selected="{Binding IsSelected}"
+                      Content="{Binding Label}"
+                      Command="{Binding SelectCommand}"/>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+      <TextBlock Classes="kicker" VerticalAlignment="Center" TextWrapping="Wrap"
+                 Text="Можно включить несколько кликов сразу. Пробел — играть / пауза."/>
+    </WrapPanel>
+  </Border>
+</UserControl>

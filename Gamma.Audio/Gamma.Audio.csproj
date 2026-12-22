@@ -1,0 +1,55 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- SoundFlow's miniaudio binaries: runtimes/win-x64 and runtimes/linux-x64. -->
+    <RuntimeIdentifiers>win-x64;linux-x64</RuntimeIdentifiers>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Gamma.Core\Gamma.Core.csproj" />
+    <PackageReference Include="SoundFlow" Version="1.4.1" GeneratePathProperty="true" />
+  </ItemGroup>
+
+  <!--
+    Native library layout consumed by GuitarAudioEngine. Publish the desktop app with
+    -r win-x64 or -r linux-x64. Both RIDs are also staged so a Windows build can publish linux-x64.
+  -->
+  <Target Name="StageMiniAudioNatives" BeforeTargets="GetCopyToOutputDirectoryItems;GetCopyToPublishDirectoryItems">
+    <PropertyGroup>
+      <_MiniAudioWin>$(PkgSoundFlow)\runtimes\win-x64\native\miniaudio.dll</_MiniAudioWin>
+      <_MiniAudioLinux>$(PkgSoundFlow)\runtimes\linux-x64\native\libminiaudio.so</_MiniAudioLinux>
+    </PropertyGroup>
+    <Copy SourceFiles="$(_MiniAudioWin)"
+          DestinationFiles="$(IntermediateOutputPath)miniaudio.dll"
+          SkipUnchangedFiles="true"
+          Condition="Exists('$(_MiniAudioWin)')" />
+    <ItemGroup>
+      <ContentWithTargetPath Include="$(_MiniAudioWin)" Condition="Exists('$(_MiniAudioWin)')">
+        <TargetPath>runtimes/win-x64/native/miniaudio.dll</TargetPath>
+        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </ContentWithTargetPath>
+      <ContentWithTargetPath Include="$(_MiniAudioLinux)" Condition="Exists('$(_MiniAudioLinux)')">
+        <TargetPath>runtimes/linux-x64/native/libminiaudio.so</TargetPath>
+        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </ContentWithTargetPath>
+      <ContentWithTargetPath Include="$(IntermediateOutputPath)miniaudio.dll"
+                             Condition="$([MSBuild]::IsOSPlatform('Windows')) and Exists('$(IntermediateOutputPath)miniaudio.dll')">
+        <TargetPath>miniaudio.dll</TargetPath>
+        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </ContentWithTargetPath>
+      <ContentWithTargetPath Include="$(_MiniAudioLinux)"
+                             Condition="$([MSBuild]::IsOSPlatform('Linux')) and Exists('$(_MiniAudioLinux)')">
+        <TargetPath>libminiaudio.so</TargetPath>
+        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </ContentWithTargetPath>
+    </ItemGroup>
+  </Target>
+
+</Project>

@@ -1,0 +1,29 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Gamma.Desktop.ViewModels"
+             x:Class="Gamma.Desktop.Views.NoteAtlasView"
+             x:DataType="vm:NoteAtlasViewModel"
+             x:CompileBindings="True">
+  <Border Classes="panel">
+    <StackPanel Spacing="10">
+      <TextBlock Classes="section" Text="Все 12 нот на грифе"/>
+      <TextBlock Classes="kicker" TextWrapping="Wrap"
+                 Text="Энгармоника: C# = Db, D# = Eb, F# = Gb, G# = Ab, A# = Bb. Тоники с бемолями в плоских тональностях (F, Bb, Eb, Ab, Db, Gb)."/>
+      <ItemsControl ItemsSource="{Binding Items}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <WrapPanel Orientation="Horizontal"/>
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:NoteAtlasItem">
+            <StackPanel Width="220" Margin="0,0,12,10" Spacing="2">
+              <TextBlock FontWeight="SemiBold" Text="{Binding Name}"/>
+              <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Places}"/>
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+  </Border>
+</UserControl>

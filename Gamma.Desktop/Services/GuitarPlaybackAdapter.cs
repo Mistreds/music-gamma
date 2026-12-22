@@ -1,0 +1,111 @@
+using Gamma.Core.Audio;
+
+namespace Gamma.Desktop.Services;
+
+public sealed class GuitarPlaybackAdapter : ITabPlayback, IDisposable
+{
+    private readonly IGuitarAudioEngine engine;
+
+    public GuitarPlaybackAdapter(IGuitarAudioEngine engine)
+    {
+        ArgumentNullException.ThrowIfNull(engine);
+        this.engine = engine;
+        engine.IndexChanged += OnIndexChanged;
+    }
+
+    public event Action<int>? IndexChanged;
+
+    public ValueTask PlaySessionAsync(CancellationToken cancellationToken = default) =>
+        engine.StartAsync(cancellationToken);
+
+    public ValueTask StopSessionAsync(CancellationToken cancellationToken = default) =>
+        engine.StopAsync(cancellationToken);
+
+    public void Pause()
+    {
+        var pending = engine.PauseAsync();
+        if (!pending.IsCompletedSuccessfully)
+            pending.AsTask().GetAwaiter().GetResult();
+    }
+
+    public void Pluck(int midi, double durationSeconds) => engine.Pluck(midi, durationSeconds);
+
+    public void Click(bool accent) => engine.Click(accent);
+
+    public void SetMusicVolume(double volume) => engine.SetMusicVolume(volume);
+
+    public void SetMetronome(bool enabled) => engine.SetMetronome(enabled);
+
+    public void SetClickSounds(IReadOnlyList<string> soundIds) => engine.SetClickSounds(soundIds);
+
+    public void PreviewClick(string soundId) => engine.PreviewClick(soundId);
+
+    public void BeginSequence(IReadOnlyList<int> midiNotes, double bpm, bool loop, bool resume) =>
+        engine.BeginSequence(midiNotes, bpm, loop, resume);
+
+    public void SetTempo(double bpm) => engine.SetTempo(bpm);
+
+    public void SetLoop(bool loop) => engine.SetLoop(loop);
+
+    public void Dispose()
+    {
+        engine.IndexChanged -= OnIndexChanged;
+        if (engine is IDisposable disposable)
+            disposable.Dispose();
+    }
+
+    private void OnIndexChanged(int index) => IndexChanged?.Invoke(index);
+}
+
+public sealed class SilentTabPlayback : ITabPlayback
+{
+    public event Action<int>? IndexChanged
+    {
+        add { }
+        remove { }
+    }
+
+    public ValueTask PlaySessionAsync(CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
+
+    public ValueTask StopSessionAsync(CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
+
+    public void Pause()
+    {
+    }
+
+    public void Pluck(int midi, double durationSeconds)
+    {
+    }
+
+    public void Click(bool accent)
+    {
+    }
+
+    public void SetMusicVolume(double volume)
+    {
+    }
+
+    public void SetMetronome(bool enabled)
+    {
+    }
+
+    public void SetClickSounds(IReadOnlyList<string> soundIds)
+    {
+    }
+
+    public void PreviewClick(string soundId)
+    {
+    }
+
+    public void BeginSequence(IReadOnlyList<int> midiNotes, double bpm, bool loop, bool resume)
+    {
+    }
+
+    public void SetTempo(double bpm)
+    {
+    }
+
+    public void SetLoop(bool loop)
+    {
+    }
+}

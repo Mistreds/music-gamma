@@ -1,0 +1,227 @@
+using Gamma.Audio;
+using Gamma.Audio.Scheduling;
+using Gamma.Audio.Synthesis;
+using Gamma.Core.Primitives;
+
+namespace Gamma.Tests.Audio;
+
+public sealed class PlaybackEngineTests
+{
+    [Fact]
+    public void Midi69IsConcertA()
+    {
+        Assert.Equal(440d, NoteSpelling.Frequency(69), 6);
+        Assert.Equal(880d, NoteSpelling.Frequency(81), 6);
+    }
+
+    [Fact]
+    public void PluckDecaysThroughTheLowpassEnvelope()
+    {
+        var mixer = new LiveMixer { MusicVolume = 1, ClickVolume = 1 };
+        mixer.Enqueue(VoiceFactory.Guitar(69, 0, 0.45, LiveMixer.SampleRate));
+        var pcm = mixer.RenderSeconds(0.5);
+
+        var attack = Rms(pcm.AsSpan(400, 1600));
+        var tail = Rms(pcm.AsSpan(19_000, 2_000));
+        Assert.True(attack > 0.02d, $"attack rms {attack}");
+        Assert.True(attack > tail * 8d, $"attack {attack} tail {tail}");
+    }
+
+    [Fact]
+    public void SixClickTimbresAreAudibleAndDistinct()
+    {
+        string[] ids = ["click", "wood", "beep", "rim", "cowbell", "tick"];
+        var rendered = ids.Select(id => RenderClicks([id], accent: true)).ToArray();
+        foreach (var buffer in rendered)
+            Assert.True(Peak(buffer) > 0.01d);
+
+        for (var i = 1; i < rendered.Length; i++)
+            Assert.True(Distance(rendered[0], rendered[i]) > 0.5d);
+    }
+
+    [Fact]
+    public void SeveralClicksPlayTogether()
+    {
+        var one = RenderClicks(["click"], accent: true);
+        var both = RenderClicks(["click", "wood", "beep"], accent: true);
+        Assert.True(Distance(one, both) > 0.5d);
+        Assert.True(Peak(both) > 0.01d);
+    }
+
+    [Fact]
+    public void MusicAndClickVolumesMuteTheirBuses()
+    {
+        var mixer = new LiveMixer { MusicVolume = 0, ClickVolume = 1 };
+        mixer.Enqueue(VoiceFactory.Guitar(64, 0, 0.2, LiveMixer.SampleRate));
+        foreach (var voice in VoiceFactory.Clicks(["beep"], 0, true, LiveMixer.SampleRate))
+            mixer.Enqueue(voice);
+        var clicksOnly = mixer.RenderSeconds(0.12);
+        Assert.True(Peak(clicksOnly) > 0.01d);
+
+        mixer.ClickVolume = 0;
+        mixer.Enqueue(VoiceFactory.Guitar(64, mixer.Rendered / (double)LiveMixer.SampleRate, 0.2, LiveMixer.SampleRate));
+        foreach (var voice in VoiceFactory.Clicks(["beep"], mixer.Rendered / (double)LiveMixer.SampleRate, true, LiveMixer.SampleRate))
+            mixer.Enqueue(voice);
+        var silent = mixer.RenderSeconds(0.12);
+        Assert.Equal(0d, Peak(silent));
+    }
+
+    [Fact]
+    public void LowpassAttenuatesFrequenciesAboveCutoff()
+    {
+        var open = Rms(Filtered(8_000, BiquadMode.None, 300));
+        var closed = Rms(Filtered(8_000, BiquadMode.LowPass, 300));
+        var kept = Rms(Filtered(120, BiquadMode.LowPass, 2_000));
+        Assert.True(closed < open * 0.25d, $"closed {closed} open {open}");
+        Assert.True(kept > closed * 4d, $"kept {kept} closed {closed}");
+    }
+
+    [Fact]
+    public void SchedulerUsesEighthNotesLookaheadClicksAndAccents()
+    {
+        var scheduler = new TabScheduler { Bpm = 120, Loop = false, Metronome = true };
+        int[] notes = [60, 62, 64, 65, 67, 69, 71, 72, 74];
+        scheduler.Begin(0, resume: false);
+        Assert.Equal(0.25d, scheduler.StepSeconds, 6);
+
+        var hits = new List<ScheduledHit>();
+        scheduler.Collect(0, notes, hits);
+        Assert.Single(hits);
+        Assert.Equal(0, hits[0].Index);
+        Assert.Equal(60, hits[0].Midi);
+        Assert.InRange(hits[0].TimeSeconds, 0.059d, 0.061d);
+        Assert.True(hits[0].Click);
+        Assert.True(hits[0].Accent);
+        Assert.True(hits[0].TimeSeconds < TabScheduler.LookaheadSeconds);
+
+        scheduler.Collect(0.2d, notes, hits);
+        Assert.Equal(2, hits.Count);
+        Assert.Equal(1, hits[1].Index);
+        Assert.False(hits[1].Click);
+
+        var now = 0.2d;
+        while (hits.Count < 8)
+        {
+            now += 0.05d;
+            scheduler.Collect(now, notes, hits);
+        }
+
+        Assert.Equal([true, false, true, false, true, false, true, false], hits.Take(8).Select(hit => hit.Click).ToArray());
+        Assert.True(hits[0].Accent);
+        Assert.False(hits[2].Accent);
+        Assert.False(hits[6].Accent);
+    }
+
+    [Fact]
+    public void SchedulerLoopsOrStopsAndPauseHoldsTheIndex()
+    {
+        var scheduler = new TabScheduler { Bpm = 200, Loop = true, Metronome = true };
+        int[] notes = [40, 41];
+        scheduler.Begin(0, resume: false);
+        var hits = new List<ScheduledHit>();
+        var now = 0d;
+        while (hits.Count < 4)
+        {
+            scheduler.Collect(now, notes, hits);
+            now += 0.05d;
+        }
+
+        Assert.Equal([0, 1, 0, 1], hits.Take(4).Select(hit => hit.Index).ToArray());
+        Assert.True(hits[2].Click);
+        Assert.True(hits[2].Accent);
+
+        var paused = hits.Count;
+        scheduler.Pause();
+        scheduler.Collect(now + 2, notes, hits);
+        Assert.Equal(paused, hits.Count);
+        Assert.Equal(1, scheduler.Index);
+
+        scheduler.Begin(now + 2, resume: true);
+        scheduler.Collect(now + 2, notes, hits);
+        Assert.Equal(0, hits[^1].Index);
+
+        scheduler.Loop = false;
+        scheduler.Stop();
+        scheduler.Begin(0, resume: false);
+        hits.Clear();
+        now = 0;
+        var guard = 0;
+        while (!scheduler.Completed && guard++ < 40)
+        {
+            scheduler.Collect(now, notes, hits);
+            now += 0.05d;
+        }
+
+        Assert.True(scheduler.Completed);
+        Assert.Equal(-1, scheduler.Index);
+        Assert.Equal([0, 1], hits.Select(hit => hit.Index).ToArray());
+    }
+
+    [Fact]
+    public async Task StartAndStopTolerateAMissingDevice()
+    {
+        using var engine = new GuitarAudioEngine();
+        engine.SetMusicVolume(0);
+        engine.SetClickVolume(0);
+        engine.SetMetronome(true);
+        engine.SetClickSounds(["click", "tick"]);
+        await engine.StartAsync(CancellationToken.None);
+        engine.PreviewClick("wood");
+        engine.Pluck(64, 0.2);
+        await engine.StopAsync(CancellationToken.None);
+    }
+
+    private static float[] RenderClicks(IReadOnlyList<string> ids, bool accent)
+    {
+        var mixer = new LiveMixer { MusicVolume = 1, ClickVolume = 1 };
+        foreach (var voice in VoiceFactory.Clicks(ids, 0, accent, LiveMixer.SampleRate))
+            mixer.Enqueue(voice);
+        return mixer.RenderSeconds(0.14);
+    }
+
+    private static float[] Filtered(double frequency, BiquadMode mode, double cutoff)
+    {
+        var filter = new BiquadFilter();
+        var buffer = new float[4_800];
+        var sampleRate = LiveMixer.SampleRate;
+        for (var i = 0; i < buffer.Length; i++)
+        {
+            var dry = Math.Sin(2d * Math.PI * frequency * i / sampleRate);
+            if (mode == BiquadMode.None)
+            {
+                buffer[i] = (float)dry;
+                continue;
+            }
+
+            filter.Configure(mode, cutoff, 0.707, sampleRate);
+            buffer[i] = (float)filter.Process(dry);
+        }
+
+        return buffer;
+    }
+
+    private static double Rms(ReadOnlySpan<float> samples)
+    {
+        double energy = 0;
+        foreach (var sample in samples)
+            energy += sample * sample;
+        return Math.Sqrt(energy / samples.Length);
+    }
+
+    private static double Peak(ReadOnlySpan<float> samples)
+    {
+        var peak = 0d;
+        foreach (var sample in samples)
+            peak = Math.Max(peak, Math.Abs(sample));
+        return peak;
+    }
+
+    private static double Distance(ReadOnlySpan<float> left, ReadOnlySpan<float> right)
+    {
+        var count = Math.Min(left.Length, right.Length);
+        double distance = 0;
+        for (var i = 0; i < count; i++)
+            distance += Math.Abs(left[i] - right[i]);
+        return distance;
+    }
+}

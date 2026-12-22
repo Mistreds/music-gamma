@@ -1,0 +1,65 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Gamma.Desktop.ViewModels"
+             x:Class="Gamma.Desktop.Views.FretboardView"
+             x:DataType="vm:FretboardViewModel"
+             x:CompileBindings="True">
+  <Border Classes="panel">
+    <StackPanel Spacing="10">
+      <TextBlock Classes="section" Text="Гриф · лады 0–15"/>
+      <TextBlock Classes="muted" TextWrapping="Wrap"
+                 Text="Заливка — нота позиции. Контур — нота гаммы вне бокса. Акцент — тоника."/>
+      <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="4">
+          <StackPanel Orientation="Horizontal" Spacing="4">
+            <Border Width="48"/>
+            <ItemsControl ItemsSource="{Binding FretNumbers}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Orientation="Horizontal" Spacing="4"/>
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:FretNumberViewModel">
+                  <TextBlock Width="40" HorizontalAlignment="Center" TextAlignment="Center"
+                             Classes="muted" Classes.inlay="{Binding IsInlay}"
+                             Text="{Binding Text}"/>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+          <ItemsControl ItemsSource="{Binding Rows}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:FretStringRowViewModel">
+                <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,2,0,0">
+                  <TextBlock Width="48" VerticalAlignment="Center" Classes="muted"
+                             FontFamily="Cascadia Mono, Consolas, monospace" Text="{Binding Label}"/>
+                  <ItemsControl ItemsSource="{Binding Cells}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal" Spacing="4"/>
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:FretCellViewModel">
+                        <Button Classes="fret"
+                                Classes.in-scale="{Binding IsInScale}"
+                                Classes.root-note="{Binding IsRoot}"
+                                Classes.ghost="{Binding IsGhost}"
+                                Classes.active="{Binding IsActive}"
+                                Content="{Binding Label}"
+                                ToolTip.Tip="{Binding ToolTip}"
+                                Command="{Binding ActivateCommand}"/>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </ScrollViewer>
+      <TextBlock Foreground="{DynamicResource ThemePlayBrush}" TextWrapping="Wrap" Text="{Binding StatusMessage}"/>
+    </StackPanel>
+  </Border>
+</UserControl>
