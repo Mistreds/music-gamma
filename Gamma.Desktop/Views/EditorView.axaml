@@ -1,0 +1,129 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Gamma.Desktop.ViewModels"
+             xmlns:views="using:Gamma.Desktop.Views"
+             x:Class="Gamma.Desktop.Views.EditorView"
+             x:DataType="vm:MainWindowViewModel" x:CompileBindings="True">
+  <Grid RowDefinitions="Auto,Auto,*" Margin="24,18" RowSpacing="8" IsEnabled="{Binding !IsSaving}">
+    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+      <StackPanel Spacing="3">
+        <TextBlock Classes="title" Text="Редактор"/>
+        <TextBlock Classes="muted" TextTrimming="CharacterEllipsis" Text="{Binding Editor.Caption}"/>
+      </StackPanel>
+      <Button Grid.Column="1" VerticalAlignment="Center" Command="{Binding CancelCommand}" Content="Отменить"/>
+      <Button Grid.Column="2" VerticalAlignment="Center" Classes="primary" IsEnabled="{Binding Editor.IsDirty}"
+              Command="{Binding SaveCommand}" Content="Сохранить"/>
+    </Grid>
+    <TextBlock Grid.Row="1" Classes="muted" Classes.warning="{Binding Editor.IsDirty}" Text="{Binding Editor.Message}"/>
+    <TabControl Grid.Row="2" IsVisible="{Binding !RefreshRequired}">
+      <TabItem Header="Гамма и ступени">
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="16" Margin="0,10,0,0">
+          <ScrollViewer>
+            <StackPanel Spacing="9" Margin="0,0,16,10">
+              <TextBlock Classes="section" Text="Описание"/>
+              <TextBlock Classes="muted" Text="Изменения гаммы действуют для всех тоник."/>
+              <TextBlock Text="Название"/>
+              <TextBox Text="{Binding Editor.Name, Mode=TwoWay}"/>
+              <TextBlock Text="Характер звучания"/>
+              <TextBox Text="{Binding Editor.Character, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64"/>
+              <TextBlock Text="На гитаре"/>
+              <TextBox Text="{Binding Editor.GuitarUse, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64"/>
+              <TextBlock Classes="section" Margin="0,8,0,0" Text="Ноты и ступени"/>
+              <TextBlock Classes="warning" Text="{Binding Editor.FormulaError}"/>
+              <ItemsControl ItemsSource="{Binding Editor.Formula.Degrees}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:DegreeStepViewModel">
+                    <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="8" Margin="0,0,0,6">
+                      <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding NoteNames}" AutomationProperties.Name="Нота"
+                                SelectedIndex="{Binding NoteIndex, Mode=TwoWay}"/>
+                      <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding DegreeOptions}"
+                                AutomationProperties.Name="Ступень" IsEditable="True" Text="{Binding Label, Mode=TwoWay}"/>
+                      <Button Grid.Column="2" Classes="chip" Content="Убрать" Command="{Binding RemoveCommand}"/>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Button Content="Добавить ноту" Command="{Binding Editor.Formula.AddNoteCommand}"/>
+            </StackPanel>
+          </ScrollViewer>
+          <Border Grid.Column="1" Classes="panel">
+            <ScrollViewer>
+              <StackPanel Spacing="12">
+                <TextBlock Classes="kicker" Text="ПРЕДПРОСМОТР" LetterSpacing="1.5"/>
+                <views:KnowledgeView DataContext="{Binding Editor.Preview}"/>
+              </StackPanel>
+            </ScrollViewer>
+          </Border>
+        </Grid>
+      </TabItem>
+      <TabItem Header="Аппликатура">
+        <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12" Margin="0,14,0,0">
+          <StackPanel Orientation="Horizontal" Spacing="20">
+            <ComboBox ItemsSource="{Binding Editor.Tools}" SelectedIndex="{Binding Editor.Tool, Mode=TwoWay}" Width="184" AutomationProperties.Name="Правка клетки"/>
+            <RadioButton IsChecked="{Binding !Editor.AllRoots, Mode=TwoWay}" Content="{Binding Editor.LocalLabel}"/>
+            <RadioButton IsChecked="{Binding Editor.AllRoots, Mode=TwoWay}" Content="Все тоники"/>
+          </StackPanel>
+          <TextBlock Grid.Row="1" Classes="muted" TextWrapping="Wrap"
+                     Text="Выберите действие и нажмите на лад. Палец меняется только у зажатых нот. Правки для отдельной тоники имеют приоритет."/>
+          <views:FretboardView Grid.Row="2" DataContext="{Binding Editor.Fretboard}"/>
+          <TextBlock Grid.Row="3" Classes="accent" Text="{Binding Editor.Changes}"/>
+        </Grid>
+      </TabItem>
+      <TabItem Header="Табулатура">
+        <Grid RowDefinitions="Auto,150,Auto,*" RowSpacing="9" Margin="0,10,0,0">
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+            <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
+              <TextBlock Classes="section" Text="{Binding Editor.Tab.SourceLabel}"/>
+              <TextBlock Classes="muted" VerticalAlignment="Center" Text="{Binding Editor.Tab.Progress}"/>
+            </StackPanel>
+            <Button Grid.Column="1" Content="Вернуть авто" Command="{Binding Editor.Tab.ClearCommand}" IsEnabled="{Binding Editor.Tab.IsCustom}"/>
+            <Button Grid.Column="2" Content="Добавить шаг" Command="{Binding Editor.Tab.AddStepCommand}"/>
+          </Grid>
+          <views:TabStaffView Grid.Row="1" DataContext="{Binding Editor.Tab}"/>
+          <StackPanel Grid.Row="2" Spacing="3">
+            <TextBlock Classes="muted" Text="Правка шага или пальца создаст свою табулатуру с фиксированным порядком для этой тоники и позиции."/>
+            <TextBlock Classes="warning" Text="{Binding Editor.Tab.Error}"/>
+            <TextBlock Classes="warning" Text="{Binding Editor.Tab.Warning}"/>
+          </StackPanel>
+          <ScrollViewer Grid.Row="3">
+            <ItemsControl ItemsSource="{Binding Editor.Tab.Steps}" Margin="0,0,18,0">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:TabStepEditViewModel">
+                  <Grid ColumnDefinitions="69,Auto,84,Auto,52,*,Auto,Auto,Auto" ColumnSpacing="10" Margin="0,3">
+                    <TextBlock VerticalAlignment="Center" Text="{Binding Title}"/>
+                    <TextBlock Grid.Column="1" Classes="muted" VerticalAlignment="Center" Text="Струна"/>
+                    <ComboBox Grid.Column="2" HorizontalAlignment="Stretch" ItemsSource="{Binding StringNames}" SelectedIndex="{Binding StringIndex, Mode=TwoWay}"/>
+                    <TextBlock Grid.Column="3" Classes="muted" VerticalAlignment="Center" Text="Лад"/>
+                    <TextBox Grid.Column="4" Text="{Binding FretText, Mode=TwoWay}"/>
+                    <ComboBox Grid.Column="5" ItemsSource="{Binding Fingers}" SelectedIndex="{Binding FingerIndex, Mode=TwoWay}" HorizontalAlignment="Stretch" AutomationProperties.Name="Палец шага"/>
+                    <Button Grid.Column="6" Content="Выше" Command="{Binding MoveLeftCommand}"/>
+                    <Button Grid.Column="7" Content="Ниже" Command="{Binding MoveRightCommand}"/>
+                    <Button Grid.Column="8" Classes="chip" Content="Убрать" Command="{Binding RemoveCommand}"/>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Grid>
+      </TabItem>
+      <TabItem Header="Общие уроки">
+        <ScrollViewer>
+          <ItemsControl ItemsSource="{Binding Editor.Lessons}" Margin="0,12,16,0">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:LessonEditViewModel">
+                <Border Classes="panel" Margin="0,0,0,12">
+                  <StackPanel Spacing="8">
+                    <TextBlock Classes="kicker" Text="Заголовок урока"/>
+                    <TextBox Text="{Binding Title, Mode=TwoWay}" FontWeight="SemiBold"/>
+                    <TextBlock Classes="kicker" Text="Текст урока"/>
+                    <TextBox Text="{Binding Body, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="96"/>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </TabItem>
+    </TabControl>
+  </Grid>
+</UserControl>

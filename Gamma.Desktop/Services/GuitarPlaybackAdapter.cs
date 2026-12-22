@@ -14,6 +14,12 @@ public sealed class GuitarPlaybackAdapter : ITabPlayback, IDisposable
     }
 
     public event Action<int>? IndexChanged;
+    public event Action<PlaybackPulse>? Pulse
+    {
+        add => engine.Pulse += value;
+        remove => engine.Pulse -= value;
+    }
+    public void ScheduleTempo(double? bpm) => engine.ScheduleTempo(bpm);
 
     public ValueTask PlaySessionAsync(CancellationToken cancellationToken = default) =>
         engine.StartAsync(cancellationToken);
@@ -40,8 +46,8 @@ public sealed class GuitarPlaybackAdapter : ITabPlayback, IDisposable
 
     public void PreviewClick(string soundId) => engine.PreviewClick(soundId);
 
-    public void BeginSequence(IReadOnlyList<int> midiNotes, double bpm, bool loop, bool resume) =>
-        engine.BeginSequence(midiNotes, bpm, loop, resume);
+    public void BeginSequence(IReadOnlyList<int> midiNotes, double bpm, bool loop, bool resume, PlaybackOptions options = default) =>
+        engine.BeginSequence(midiNotes, bpm, loop, resume, options);
 
     public void SetTempo(double bpm) => engine.SetTempo(bpm);
 
@@ -59,6 +65,9 @@ public sealed class GuitarPlaybackAdapter : ITabPlayback, IDisposable
 
 public sealed class SilentTabPlayback : ITabPlayback
 {
+    public event Action<PlaybackPulse>? Pulse { add { } remove { } }
+    public void ScheduleTempo(double? bpm) { }
+
     public event Action<int>? IndexChanged
     {
         add { }
@@ -97,7 +106,7 @@ public sealed class SilentTabPlayback : ITabPlayback
     {
     }
 
-    public void BeginSequence(IReadOnlyList<int> midiNotes, double bpm, bool loop, bool resume)
+    public void BeginSequence(IReadOnlyList<int> midiNotes, double bpm, bool loop, bool resume, PlaybackOptions options = default)
     {
     }
 

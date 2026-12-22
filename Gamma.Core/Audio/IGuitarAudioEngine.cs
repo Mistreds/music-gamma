@@ -12,6 +12,8 @@ public interface IGuitarAudioEngine
     int CurrentIndex { get; }
 
     event Action<int>? IndexChanged;
+    event Action<PlaybackPulse>? Pulse;
+    void ScheduleTempo(double? bpm);
 
     ValueTask StartAsync(CancellationToken cancellationToken = default);
 
@@ -33,7 +35,7 @@ public interface IGuitarAudioEngine
 
     void PreviewClick(string soundId);
 
-    void BeginSequence(IReadOnlyList<int> midiNotes, double bpm, bool loop, bool resume);
+    void BeginSequence(IReadOnlyList<int> midiNotes, double bpm, bool loop, bool resume, PlaybackOptions options = default);
 
     void SetTempo(double bpm);
 

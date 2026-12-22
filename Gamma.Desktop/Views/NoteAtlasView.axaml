@@ -8,7 +8,7 @@
     <StackPanel Spacing="10">
       <TextBlock Classes="section" Text="Все 12 нот на грифе"/>
       <TextBlock Classes="kicker" TextWrapping="Wrap"
-                 Text="Энгармоника: C# = Db, D# = Eb, F# = Gb, G# = Ab, A# = Bb. Тоники с бемолями в плоских тональностях (F, Bb, Eb, Ab, Db, Gb)."/>
+                 Text="На одном ладу могут быть два названия ноты. Например, C# и Db обозначают один и тот же звук."/>
       <ItemsControl ItemsSource="{Binding Items}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>

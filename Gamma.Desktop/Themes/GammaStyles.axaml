@@ -4,190 +4,290 @@
     <Setter Property="Background" Value="{DynamicResource ThemeBgBrush}"/>
     <Setter Property="Foreground" Value="{DynamicResource ThemeInkBrush}"/>
     <Setter Property="FontFamily" Value="Inter, Segoe UI, sans-serif"/>
+    <Setter Property="FontSize" Value="14"/>
   </Style>
-
   <Style Selector="TextBlock.muted">
     <Setter Property="Foreground" Value="{DynamicResource ThemeMutedBrush}"/>
     <Setter Property="FontSize" Value="13"/>
   </Style>
-
   <Style Selector="TextBlock.kicker">
-    <Setter Property="Foreground" Value="{DynamicResource ThemeMutedBrush}"/>
-    <Setter Property="FontSize" Value="13"/>
-  </Style>
-
-  <Style Selector="TextBlock.section">
     <Setter Property="Foreground" Value="{DynamicResource ThemeMutedBrush}"/>
     <Setter Property="FontSize" Value="12"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
   </Style>
-
-  <Style Selector="TextBlock.notes">
-    <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, monospace"/>
-    <Setter Property="FontSize" Value="20"/>
+  <Style Selector="TextBlock.section">
+    <Setter Property="FontSize" Value="16"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
   </Style>
-
+  <Style Selector="TextBlock.title">
+    <Setter Property="FontSize" Value="25"/>
+    <Setter Property="FontWeight" Value="Bold"/>
+    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+  </Style>
+  <Style Selector="TextBlock.body">
+    <Setter Property="FontSize" Value="15"/>
+    <Setter Property="LineHeight" Value="23"/>
+    <Setter Property="TextWrapping" Value="Wrap"/>
+  </Style>
+  <Style Selector="TextBlock.accent">
+    <Setter Property="Foreground" Value="{DynamicResource ThemeAccentBrush}"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+  </Style>
+  <Style Selector="TextBlock.warning">
+    <Setter Property="Foreground" Value="{DynamicResource ThemeDangerBrush}"/>
+    <Setter Property="TextWrapping" Value="Wrap"/>
+  </Style>
   <Style Selector="Border.panel">
     <Setter Property="Background" Value="{DynamicResource ThemePanelBrush}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource ThemeLineBrush}"/>
     <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="CornerRadius" Value="10"/>
-    <Setter Property="Padding" Value="16"/>
+    <Setter Property="CornerRadius" Value="12"/>
+    <Setter Property="Padding" Value="18"/>
   </Style>
-
   <Style Selector="Border.bar">
     <Setter Property="Background" Value="{DynamicResource ThemePanelBrush}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource ThemeLineBrush}"/>
-    <Setter Property="Padding" Value="12,10"/>
+    <Setter Property="Padding" Value="18,12"/>
   </Style>
-
-  <Style Selector="Button.chip">
+  <Style Selector="Border.badge">
+    <Setter Property="Background" Value="{DynamicResource ThemeSoftBrush}"/>
+    <Setter Property="CornerRadius" Value="12"/>
+    <Setter Property="Width" Value="50"/>
+    <Setter Property="Height" Value="50"/>
+  </Style>
+  <Style Selector="Border.tone">
+    <Setter Property="Background" Value="{DynamicResource ThemePanel2Brush}"/>
+    <Setter Property="CornerRadius" Value="8"/>
+    <Setter Property="Padding" Value="15,9"/>
+    <Setter Property="MinWidth" Value="56"/>
+  </Style>
+  <Style Selector="Border.tone.tonic">
+    <Setter Property="Background" Value="{DynamicResource ThemeSoftBrush}"/>
+  </Style>
+  <Style Selector="Button">
     <Setter Property="Background" Value="{DynamicResource ThemePanel2Brush}"/>
     <Setter Property="Foreground" Value="{DynamicResource ThemeInkBrush}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource ThemeLineBrush}"/>
     <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="Padding" Value="10,6"/>
-    <Setter Property="CornerRadius" Value="999"/>
-    <Setter Property="MinHeight" Value="0"/>
-    <Setter Property="MinWidth" Value="0"/>
+    <Setter Property="CornerRadius" Value="8"/>
+    <Setter Property="Padding" Value="13,7"/>
+    <Setter Property="MinHeight" Value="34"/>
+    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+    <Setter Property="FontWeight" Value="Medium"/>
+    <Setter Property="Cursor" Value="Hand"/>
   </Style>
-  <Style Selector="Button.chip.selected">
+  <Style Selector="Button.primary">
     <Setter Property="Background" Value="{DynamicResource ThemeAccentBrush}"/>
     <Setter Property="Foreground" Value="{DynamicResource ThemeAccentInkBrush}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
   </Style>
-  <Style Selector="Button.chip.selected /template/ ContentPresenter">
+  <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource ThemeAccentBrush}"/>
     <Setter Property="Foreground" Value="{DynamicResource ThemeAccentInkBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}"/>
+    <Setter Property="Opacity" Value="0.87"/>
   </Style>
-
-  <Style Selector="Button.scale">
-    <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="Foreground" Value="{DynamicResource ThemeInkBrush}"/>
-    <Setter Property="BorderBrush" Value="Transparent"/>
-    <Setter Property="BorderThickness" Value="1"/>
+  <Style Selector="Button.nav, Button.scale">
     <Setter Property="HorizontalAlignment" Value="Stretch"/>
     <Setter Property="HorizontalContentAlignment" Value="Left"/>
-    <Setter Property="Padding" Value="10,8"/>
-    <Setter Property="CornerRadius" Value="6"/>
-    <Setter Property="MinHeight" Value="0"/>
-  </Style>
-  <Style Selector="Button.scale.selected">
-    <Setter Property="Background" Value="{DynamicResource ThemePanel2Brush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource ThemeLineBrush}"/>
-  </Style>
-
-  <Style Selector="Button.play">
-    <Setter Property="Background" Value="{DynamicResource ThemePanel2Brush}"/>
-    <Setter Property="Foreground" Value="{DynamicResource ThemeInkBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource ThemeLineBrush}"/>
-    <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="Padding" Value="12,8"/>
-    <Setter Property="CornerRadius" Value="6"/>
-    <Setter Property="MinHeight" Value="0"/>
-  </Style>
-  <Style Selector="Button.play.primary">
-    <Setter Property="Background" Value="{DynamicResource ThemeAccentBrush}"/>
-    <Setter Property="Foreground" Value="{DynamicResource ThemeAccentInkBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}"/>
-  </Style>
-  <Style Selector="Button.play.primary /template/ ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource ThemeAccentBrush}"/>
-    <Setter Property="Foreground" Value="{DynamicResource ThemeAccentInkBrush}"/>
-  </Style>
-
-  <Style Selector="Button.fret">
-    <Setter Property="Width" Value="40"/>
-    <Setter Property="Height" Value="34"/>
-    <Setter Property="Padding" Value="0"/>
-    <Setter Property="MinWidth" Value="0"/>
-    <Setter Property="MinHeight" Value="0"/>
-    <Setter Property="Background" Value="{DynamicResource ThemeBgBrush}"/>
-    <Setter Property="Foreground" Value="{DynamicResource ThemeInkBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource ThemeLineBrush}"/>
-    <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="CornerRadius" Value="4"/>
-    <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, monospace"/>
-    <Setter Property="FontSize" Value="11"/>
-    <Setter Property="HorizontalContentAlignment" Value="Center"/>
-    <Setter Property="VerticalContentAlignment" Value="Center"/>
-  </Style>
-  <Style Selector="Button.fret.in-scale">
-    <Setter Property="Background" Value="{DynamicResource ThemeFretInBrush}"/>
-    <Setter Property="Foreground" Value="{DynamicResource ThemeScaleBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource ThemeFretInLineBrush}"/>
-  </Style>
-  <Style Selector="Button.fret.root-note">
-    <Setter Property="Background" Value="{DynamicResource ThemeAccentBrush}"/>
-    <Setter Property="Foreground" Value="{DynamicResource ThemeAccentInkBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}"/>
-    <Setter Property="FontWeight" Value="Bold"/>
-  </Style>
-  <Style Selector="Button.fret.ghost">
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="Foreground" Value="{DynamicResource ThemeMutedBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource ThemeScaleBrush}"/>
-    <Setter Property="Opacity" Value="0.85"/>
-  </Style>
-  <Style Selector="Button.fret.active">
-    <Setter Property="BorderBrush" Value="{DynamicResource ThemePlayBrush}"/>
-    <Setter Property="BorderThickness" Value="2"/>
-  </Style>
-  <Style Selector="Button.fret.in-scale /template/ ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource ThemeFretInBrush}"/>
-    <Setter Property="Foreground" Value="{DynamicResource ThemeScaleBrush}"/>
-  </Style>
-  <Style Selector="Button.fret.root-note /template/ ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource ThemeAccentBrush}"/>
-    <Setter Property="Foreground" Value="{DynamicResource ThemeAccentInkBrush}"/>
-  </Style>
-  <Style Selector="Button.fret.ghost /template/ ContentPresenter">
-    <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="Foreground" Value="{DynamicResource ThemeMutedBrush}"/>
-  </Style>
-
-  <Style Selector="Button.tab">
-    <Setter Property="Width" Value="32"/>
-    <Setter Property="Height" Value="22"/>
-    <Setter Property="MinWidth" Value="0"/>
-    <Setter Property="MinHeight" Value="0"/>
-    <Setter Property="Padding" Value="0"/>
-    <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="Foreground" Value="{DynamicResource ThemeInkBrush}"/>
     <Setter Property="BorderThickness" Value="0"/>
-    <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, monospace"/>
+    <Setter Property="MinHeight" Value="44"/>
+    <Setter Property="Padding" Value="13,9"/>
+  </Style>
+  <Style Selector="Button.chip">
+    <Setter Property="MinHeight" Value="30"/>
+    <Setter Property="MinWidth" Value="0"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Foreground" Value="{DynamicResource ThemeMutedBrush}"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="Padding" Value="10,5"/>
     <Setter Property="FontSize" Value="13"/>
-    <Setter Property="HorizontalContentAlignment" Value="Center"/>
-    <Setter Property="VerticalContentAlignment" Value="Center"/>
   </Style>
-  <Style Selector="Button.tab.on">
-    <Setter Property="Foreground" Value="{DynamicResource ThemeScaleBrush}"/>
-    <Setter Property="FontWeight" Value="Bold"/>
-  </Style>
-  <Style Selector="Button.tab.root">
+  <Style Selector="Button.selected">
+    <Setter Property="Background" Value="{DynamicResource ThemeSoftBrush}"/>
     <Setter Property="Foreground" Value="{DynamicResource ThemeAccentBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
   </Style>
-  <Style Selector="Button.tab.now">
+  <Style Selector="Button.selected:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource ThemeSoftBrush}"/>
+    <Setter Property="Foreground" Value="{DynamicResource ThemeInkBrush}"/>
+  </Style>
+  <Style Selector="Button.nav PathIcon">
+    <Setter Property="Width" Value="19"/>
+    <Setter Property="Height" Value="19"/>
+  </Style>
+  <Style Selector="Border.sidebar">
+    <Setter Property="Width" Value="186"/>
+    <Setter Property="Padding" Value="12,18"/>
+  </Style>
+  <Style Selector="Grid.exercise">
+    <Setter Property="Margin" Value="24,20,24,18"/>
+    <Setter Property="RowSpacing" Value="12"/>
+  </Style>
+  <Style Selector="Window.compact Button.nav TextBlock, Window.compact TextBlock.brand">
+    <Setter Property="IsVisible" Value="false"/>
+  </Style>
+  <Style Selector="Window.compact Button.nav">
+    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    <Setter Property="Padding" Value="8"/>
+  </Style>
+  <Style Selector="Window.compact Border.sidebar">
+    <Setter Property="Width" Value="64"/>
+    <Setter Property="Padding" Value="9,14"/>
+  </Style>
+  <Style Selector="Window.compact Border.bar">
+    <Setter Property="Padding" Value="12,8"/>
+  </Style>
+  <Style Selector="Window.compact TextBlock.title">
+    <Setter Property="FontSize" Value="21"/>
+  </Style>
+  <Style Selector="Window.compact Grid.exercise">
+    <Setter Property="Margin" Value="16,10,16,12"/>
+    <Setter Property="RowSpacing" Value="8"/>
+  </Style>
+  <Style Selector="ComboBox, TextBox">
+    <Setter Property="CornerRadius" Value="7"/>
+    <Setter Property="MinHeight" Value="33"/>
+  </Style>
+  <Style Selector="ComboBox">
+    <Setter Property="Background" Value="{DynamicResource ThemePanelBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource ThemeLineBrush}"/>
+    <Setter Property="Foreground" Value="{DynamicResource ThemeInkBrush}"/>
+    <Setter Property="FontSize" Value="13"/>
+    <Setter Property="Padding" Value="10,6"/>
+  </Style>
+  <Style Selector="TextBox">
+    <Setter Property="Background" Value="{DynamicResource ThemeBgBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource ThemeLineBrush}"/>
+    <Setter Property="Foreground" Value="{DynamicResource ThemeInkBrush}"/>
+  </Style>
+  <Style Selector="Button.fret">
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    <Setter Property="VerticalAlignment" Value="Stretch"/>
+    <Setter Property="MinHeight" Value="0"/>
+    <Setter Property="MinWidth" Value="0"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="CornerRadius" Value="4"/>
+  </Style>
+  <Style Selector="Button.fret Border.marker">
+    <Setter Property="Width" Value="26"/>
+    <Setter Property="Height" Value="26"/>
+    <Setter Property="CornerRadius" Value="15"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+  </Style>
+  <Style Selector="Button.fret.ghost Border.marker">
+    <Setter Property="Width" Value="21"/>
+    <Setter Property="Height" Value="21"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource ThemeStringBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="Background" Value="{DynamicResource ThemePanel2Brush}"/>
+  </Style>
+  <Style Selector="Button.fret.enabled Border.marker">
+    <Setter Property="Background" Value="{DynamicResource ThemeSpotBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource ThemeStringBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+  </Style>
+  <Style Selector="Button.fret TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource ThemeInkBrush}"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="FontSize" Value="13"/>
+  </Style>
+  <Style Selector="Button.fret.ghost TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource ThemeMutedBrush}"/>
+    <Setter Property="FontWeight" Value="Normal"/>
+    <Setter Property="FontSize" Value="11"/>
+  </Style>
+  <Style Selector="Button.fret.root Border.marker">
     <Setter Property="Background" Value="{DynamicResource ThemeAccentBrush}"/>
-    <Setter Property="Foreground" Value="{DynamicResource ThemeAccentInkBrush}"/>
-    <Setter Property="CornerRadius" Value="3"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}"/>
   </Style>
-  <Style Selector="Button.tab.now /template/ ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource ThemeAccentBrush}"/>
+  <Style Selector="Button.fret.root TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource ThemeAccentInkBrush}"/>
   </Style>
-
+  <Style Selector="Button.fret.active Border.marker">
+    <Setter Property="Background" Value="{DynamicResource ThemePlayBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource ThemePanel2Brush}"/>
+    <Setter Property="BorderThickness" Value="2"/>
+    <Setter Property="BoxShadow" Value="0 0 0 2 #F39246"/>
+    <Setter Property="Width" Value="28"/>
+    <Setter Property="Height" Value="28"/>
+  </Style>
+  <Style Selector="Button.fret.active TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource ThemePlayInkBrush}"/>
+    <Setter Property="FontWeight" Value="Bold"/>
+    <Setter Property="FontSize" Value="14"/>
+  </Style>
+  <Style Selector="Button.fret.active.root Border.marker">
+    <Setter Property="CornerRadius" Value="8"/>
+  </Style>
   <Style Selector="TextBlock.inlay">
     <Setter Property="Foreground" Value="{DynamicResource ThemeAccentBrush}"/>
     <Setter Property="FontWeight" Value="Bold"/>
   </Style>
-
-  <Style Selector="TextBox">
-    <Setter Property="MinHeight" Value="32"/>
+  <Style Selector="Border.segment">
+    <Setter Property="Background" Value="{DynamicResource ThemePanelBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource ThemeLineBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="9"/>
+    <Setter Property="Padding" Value="2"/>
   </Style>
-
-  <Style Selector="CheckBox">
-    <Setter Property="Foreground" Value="{DynamicResource ThemeMutedBrush}"/>
+  <Style Selector="Border.column.now">
+    <Setter Property="Background" Value="{DynamicResource ThemeGlowBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource ThemePlayBrush}"/>
+    <Setter Property="BorderThickness" Value="2,0,0,0"/>
+  </Style>
+  <Style Selector="Button.tabNote">
+    <Setter Property="HorizontalAlignment" Value="Center"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+    <Setter Property="Background" Value="{DynamicResource ThemePanelBrush}"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="FontSize" Value="16"/>
+    <Setter Property="MinWidth" Value="20"/>
+    <Setter Property="MinHeight" Value="0"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="Padding" Value="3,0"/>
+    <Setter Property="CornerRadius" Value="4"/>
+  </Style>
+  <Style Selector="Button.tabNote.now">
+    <Setter Property="Background" Value="{DynamicResource ThemePlayBrush}"/>
+    <Setter Property="Foreground" Value="{DynamicResource ThemePlayInkBrush}"/>
+  </Style>
+  <Style Selector="TabItem">
+    <Setter Property="FontSize" Value="16"/>
+    <Setter Property="FontWeight" Value="Medium"/>
+  </Style>
+  <Style Selector="Expander">
+    <Setter Property="Background" Value="{DynamicResource ThemePanelBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource ThemeLineBrush}"/>
+    <Setter Property="CornerRadius" Value="8"/>
+  </Style>
+  <Style Selector="Button:focus-visible, ComboBox:focus-visible, TextBox:focus">
+    <Setter Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}"/>
+  </Style>
+  <Style Selector="Border.column.selected">
+    <Setter Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}"/>
+    <Setter Property="BorderThickness" Value="0,2"/>
+  </Style>
+  <Style Selector="Window.compact Button.chip">
+    <Setter Property="Padding" Value="6,4"/>
+  </Style>
+  <Style Selector="Button.fret TextBlock">
+    <Setter Property="FontSize" Value="11"/>
+  </Style>
+  <Style Selector="Button.fret.ghost Border.marker">
+    <Setter Property="Width" Value="26"/>
+  </Style>
+  <Style Selector="Window.compact Grid.exercise">
+    <Setter Property="RowSpacing" Value="5"/>
+  </Style>
+  <Style Selector="Window.compact Button.fret Border.marker">
+    <Setter Property="Height" Value="23"/>
   </Style>
 </Styles>

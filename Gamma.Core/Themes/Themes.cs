@@ -8,12 +8,8 @@ public static class ThemeCatalog
 
     public static IReadOnlyList<ThemeDefinition> All { get; } =
     [
-        new("studio", "Студия", "dark"),
-        new("paper", "Бумага", "light"),
-        new("forest", "Лес", "dark"),
-        new("stage", "Сцена", "dark"),
-        new("ocean", "Океан", "dark"),
-        new("sunburst", "Санберст", "dark"),
+        new("studio", "Тёмная", "dark"),
+        new("paper", "Светлая", "light"),
     ];
 
     public static bool IsThemeId(string? value) =>

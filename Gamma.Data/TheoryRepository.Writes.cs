@@ -6,6 +6,29 @@ namespace Gamma.Data;
 
 public sealed partial class TheoryRepository
 {
+    public Task SaveExerciseAsync(ExerciseEdit edit, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(edit);
+        ArgumentException.ThrowIfNullOrWhiteSpace(edit.ScaleId);
+        if (edit.Overrides.Any(o => o.ScaleId != edit.ScaleId) ||
+            edit.Tab is { } tab && tab.ScaleId != edit.ScaleId)
+            throw new ArgumentException("Изменения относятся к разным гаммам.", nameof(edit));
+
+        return InTransactionAsync(async token =>
+        {
+            if (edit.Text is not null)
+                await UpdateScaleTextAsync(edit.ScaleId, edit.Text, token).ConfigureAwait(false);
+            if (edit.Formula is not null)
+                await ReplaceScaleStepsAsync(edit.ScaleId, edit.Formula, token).ConfigureAwait(false);
+            foreach (var item in edit.Overrides)
+                await UpsertFretOverrideAsync(item, token).ConfigureAwait(false);
+            if (edit.Tab is not null)
+                await SaveCustomTabAsync(edit.Tab, token).ConfigureAwait(false);
+            foreach (var lesson in edit.Lessons)
+                await UpdateLessonAsync(lesson.Id, lesson.Title, lesson.Body, token).ConfigureAwait(false);
+        }, cancellationToken);
+    }
+
     public Task UpdateScaleTextAsync(string scaleId, ScaleTextUpdate update, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(scaleId);
@@ -159,6 +182,9 @@ public sealed partial class TheoryRepository
         ArgumentNullException.ThrowIfNull(write.Steps);
         ArgumentException.ThrowIfNullOrWhiteSpace(write.ScaleId);
         ArgumentException.ThrowIfNullOrWhiteSpace(write.PositionId);
+        if (write.Steps.Any(s => s.Fret is < 0 or > Fretboard.FretCount ||
+                s.StringIndex is < 0 or > 5 || s.Finger is < 1 or > 4 || (s.Fret == 0 && s.Finger != null)))
+            throw new ArgumentException("Проверьте струну, лад и палец.", nameof(write));
         CustomTabSequenceEntity? saved = null;
         await InTransactionAsync(async token =>
         {
@@ -194,6 +220,7 @@ public sealed partial class TheoryRepository
                     StringIndex = step.StringIndex,
                     Fret = step.Fret,
                     Duration = step.Duration,
+                    Finger = step.Finger,
                 });
             }
 
@@ -231,9 +258,24 @@ public sealed partial class TheoryRepository
 
     private async Task InTransactionAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken)
     {
+        // The serialized session may already be saving all parts of one draft.
+        if (context.Database.CurrentTransaction is not null)
+        {
+            await action(cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
-        await action(cancellationToken).ConfigureAwait(false);
-        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await action(cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            // A rollback does not revert EF's tracked entities in this long-lived session.
+            context.ChangeTracker.Clear();
+        }
     }
 
     private static void ApplyOverride(FretOverrideRow row, string scaleId, FretOverrideWrite write)

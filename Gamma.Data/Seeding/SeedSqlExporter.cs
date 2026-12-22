@@ -45,6 +45,7 @@ public static class SeedSqlExporter
 
         await AppendRowsAsync(context, builder, cancellationToken).ConfigureAwait(false);
 
+        builder.AppendLine("PRAGMA user_version = 1;");
         builder.AppendLine("COMMIT;");
         builder.AppendLine("PRAGMA foreign_keys = ON;");
         return builder.ToString();
@@ -192,6 +193,7 @@ public static class SeedSqlExporter
                 ("FretOffset", Int(row.FretOffset)),
                 ("IsEnabled", Bool(row.IsEnabled)),
                 ("Finger", Int(row.Finger)),
+                ("LegacyLimit", Int(row.LegacyLimit)),
                 ("Accent", Bool(row.Accent)));
         }
 
@@ -216,6 +218,7 @@ public static class SeedSqlExporter
                 ("StepOrder", Int(row.StepOrder)),
                 ("StringIndex", Int(row.StringIndex)),
                 ("Fret", Int(row.Fret)),
+                ("Finger", Int(row.Finger)),
                 ("Duration", Text(row.Duration)));
         }
 
@@ -239,7 +242,7 @@ public static class SeedSqlExporter
                 ("Name", Text(row.Name)));
         }
 
-        foreach (var row in await context.UserSettings.AsNoTracking().OrderBy(row => row.Key).ToListAsync(cancellationToken).ConfigureAwait(false))
+        foreach (var row in await context.UserSettings.AsNoTracking().Where(s => !s.Key.StartsWith("local.")).OrderBy(row => row.Key).ToListAsync(cancellationToken).ConfigureAwait(false))
         {
             AppendInsert(
                 builder,

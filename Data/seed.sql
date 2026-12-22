@@ -115,6 +115,7 @@ CREATE TABLE "CustomPositionOverrides" (
     "FretOffset" INTEGER NULL,
     "IsEnabled" INTEGER NOT NULL,
     "Finger" INTEGER NULL,
+    "LegacyLimit" INTEGER NULL,
     "Accent" INTEGER NOT NULL DEFAULT 0,
     CONSTRAINT "FK_CustomPositionOverrides_Positions_PositionId" FOREIGN KEY ("PositionId") REFERENCES "Positions" ("Id") ON DELETE RESTRICT,
     CONSTRAINT "FK_CustomPositionOverrides_Roots_RootId" FOREIGN KEY ("RootId") REFERENCES "Roots" ("Id") ON DELETE RESTRICT,
@@ -156,6 +157,7 @@ CREATE TABLE "CustomTabSteps" (
     "StepOrder" INTEGER NOT NULL,
     "StringIndex" INTEGER NOT NULL,
     "Fret" INTEGER NOT NULL,
+    "Finger" INTEGER NULL,
     "Duration" TEXT NULL,
     CONSTRAINT "FK_CustomTabSteps_CustomTabSequences_SequenceId" FOREIGN KEY ("SequenceId") REFERENCES "CustomTabSequences" ("Id") ON DELETE CASCADE
 );
@@ -190,7 +192,7 @@ CREATE INDEX "IX_ScaleAliases_ScaleId" ON "ScaleAliases" ("ScaleId");
 
 CREATE INDEX "IX_Scales_CategoryId" ON "Scales" ("CategoryId");
 CREATE UNIQUE INDEX IF NOT EXISTS "UX_CustomTabSequences_Key" ON "CustomTabSequences" ("ScaleId", "PositionId", IFNULL("RootId", ''));
-INSERT INTO "Tunings" ("Id", "Name", "FretCount", "InlayFrets", "IsDefault") VALUES ('standard', 'Standard', 15, '3,5,7,9,12,15', 1);
+INSERT INTO "Tunings" ("Id", "Name", "FretCount", "InlayFrets", "IsDefault") VALUES ('standard', 'Standard', 24, '3,5,7,9,12,15,17,19,21,24', 1);
 INSERT INTO "GuitarStrings" ("TuningId", "StringIndex", "StringId", "Name", "Midi") VALUES ('standard', 0, 'e', '1 (e)', 64);
 INSERT INTO "GuitarStrings" ("TuningId", "StringIndex", "StringId", "Name", "Midi") VALUES ('standard', 1, 'B', '2 (B)', 59);
 INSERT INTO "GuitarStrings" ("TuningId", "StringIndex", "StringId", "Name", "Midi") VALUES ('standard', 2, 'G', '3 (G)', 55);
@@ -220,8 +222,8 @@ INSERT INTO "Scales" ("Id", "CategoryId", "NameRu", "NameEn", "Character", "Guit
 INSERT INTO "Scales" ("Id", "CategoryId", "NameRu", "NameEn", "Character", "GuitarUse", "Source", "RelativeHintTemplate", "RelativePcOffset", "SortOrder") VALUES ('egyptian', 'pentatonic', 'Египетская / suspended', 'Suspended pentatonic', 'Второй лад мажорной пентатоники: 1 2 4 5 b7. Нет терции — звук «подвешенный».', 'Открытые риффы, саспенд-гармония, фолк и модальный рок.', 'Wikipedia · Pentatonic scale (modes)', NULL, NULL, 2);
 INSERT INTO "Scales" ("Id", "CategoryId", "NameRu", "NameEn", "Character", "GuitarUse", "Source", "RelativeHintTemplate", "RelativePcOffset", "SortOrder") VALUES ('man-gong', 'pentatonic', 'Man Gong / blues minor pent', 'Blues minor pentatonic', 'Третий лад мажорной пентатоники: 1 b3 4 b6 b7.', 'Тёмный пентатонический цвет, японские/блюзовые окраски без классической квинты как опоры.', 'Wikipedia · Pentatonic scale (modes)', NULL, NULL, 3);
 INSERT INTO "Scales" ("Id", "CategoryId", "NameRu", "NameEn", "Character", "GuitarUse", "Source", "RelativeHintTemplate", "RelativePcOffset", "SortOrder") VALUES ('ritusen', 'pentatonic', 'Ritsusen / yo', 'Ritsusen (yo) pentatonic', 'Четвёртый лад мажорной пентатоники: 1 2 4 5 6. Японский yo / «blues major».', 'Модальные темы, фолк, отсутствие терции даёт нейтральный лад.', 'Wikipedia · Pentatonic scale (modes)', NULL, NULL, 4);
-INSERT INTO "Scales" ("Id", "CategoryId", "NameRu", "NameEn", "Character", "GuitarUse", "Source", "RelativeHintTemplate", "RelativePcOffset", "SortOrder") VALUES ('blues-minor', 'scale', 'Блюзовая (минорная)', 'Minor blues (hexatonic)', 'Минорная пентатоника плюс blue note b5/#4. Шесть звуков, не пять.', 'Блюз, рок, джаз поверх I7–IV7–V7. b5 — проходящая, не точка опоры.', 'Wikipedia · Blues scale; Open Music Theory', 'Относительная мажорная пентатоника — {note} (те же ноты, тоника на b3).', 3, 5);
-INSERT INTO "Scales" ("Id", "CategoryId", "NameRu", "NameEn", "Character", "GuitarUse", "Source", "RelativeHintTemplate", "RelativePcOffset", "SortOrder") VALUES ('blues-major', 'scale', 'Блюзовая мажорная', 'Major blues', 'Мажорная пентатоника плюс b3 между 2 и 3.', 'Мажорный блюз и кантри-рок: «синяя» терция гнётся к большой.', 'Wikipedia · Blues scale (Greenblatt)', 'Относительная минорная пентатоника — {note} (те же ноты, тоника на 6).', -3, 6);
+INSERT INTO "Scales" ("Id", "CategoryId", "NameRu", "NameEn", "Character", "GuitarUse", "Source", "RelativeHintTemplate", "RelativePcOffset", "SortOrder") VALUES ('blues-minor', 'scale', 'Блюзовая (минорная)', 'Minor blues (hexatonic)', 'Минорная пентатоника плюс blue note b5/#4. Шесть звуков, не пять.', 'Блюз, рок, джаз поверх I7–IV7–V7. b5 — проходящая, не точка опоры.', 'Wikipedia · Blues scale; Open Music Theory', 'Родственная мажорная блюзовая гамма — {note}.', 3, 5);
+INSERT INTO "Scales" ("Id", "CategoryId", "NameRu", "NameEn", "Character", "GuitarUse", "Source", "RelativeHintTemplate", "RelativePcOffset", "SortOrder") VALUES ('blues-major', 'scale', 'Блюзовая мажорная', 'Major blues', 'Мажорная пентатоника плюс b3 между 2 и 3.', 'Мажорный блюз и кантри-рок: «синяя» терция гнётся к большой.', 'Wikipedia · Blues scale (Greenblatt)', 'Родственная минорная блюзовая гамма — {note}.', -3, 6);
 INSERT INTO "Scales" ("Id", "CategoryId", "NameRu", "NameEn", "Character", "GuitarUse", "Source", "RelativeHintTemplate", "RelativePcOffset", "SortOrder") VALUES ('ionian', 'mode', 'Ионийский (мажор)', 'Ionian (major)', 'Натуральный мажор: 1 2 3 4 5 6 7. Устойчивая тоника с большим 3 и 7.', 'Поп, классика, светлые темы. На гитаре — пять CAGED-форм и 3NPS.', 'Wikipedia · Mode (music)', 'Относительный минор (эолийский) — {note}.', 9, 7);
 INSERT INTO "Scales" ("Id", "CategoryId", "NameRu", "NameEn", "Character", "GuitarUse", "Source", "RelativeHintTemplate", "RelativePcOffset", "SortOrder") VALUES ('dorian', 'mode', 'Дорийский', 'Dorian', 'Минор со светлой 6: 1 2 b3 4 5 6 b7.', 'Santana, фанк, модальный рок. Работает, когда в риффе есть натуральная 6.', 'Wikipedia · Mode (music)', 'Как натуральный минор, но с натуральной 6. Родственен миксолидийскому на IV.', NULL, 8);
 INSERT INTO "Scales" ("Id", "CategoryId", "NameRu", "NameEn", "Character", "GuitarUse", "Source", "RelativeHintTemplate", "RelativePcOffset", "SortOrder") VALUES ('phrygian', 'mode', 'Фригийский', 'Phrygian', 'Минор с b2: 1 b2 b3 4 5 b6 b7. Испанский / тёмный.', 'Метал, фламенко-окраски, риффы с полутоном к тонике.', 'Wikipedia · Mode (music)', NULL, NULL, 9);
@@ -371,6 +373,35 @@ INSERT INTO "Positions" ("Id", "NameRu", "SortOrder", "BoxIndex") VALUES ('2', '
 INSERT INTO "Positions" ("Id", "NameRu", "SortOrder", "BoxIndex") VALUES ('3', 'Позиция 3', 3, 2);
 INSERT INTO "Positions" ("Id", "NameRu", "SortOrder", "BoxIndex") VALUES ('4', 'Позиция 4', 4, 3);
 INSERT INTO "Positions" ("Id", "NameRu", "SortOrder", "BoxIndex") VALUES ('5', 'Позиция 5', 5, 4);
+INSERT INTO "Positions" ("Id", "NameRu", "SortOrder", "BoxIndex") VALUES ('caged-e', 'CAGED · E', 6, NULL);
+INSERT INTO "Positions" ("Id", "NameRu", "SortOrder", "BoxIndex") VALUES ('caged-d', 'CAGED · D', 7, NULL);
+INSERT INTO "Positions" ("Id", "NameRu", "SortOrder", "BoxIndex") VALUES ('caged-c', 'CAGED · C', 8, NULL);
+INSERT INTO "Positions" ("Id", "NameRu", "SortOrder", "BoxIndex") VALUES ('caged-a', 'CAGED · A', 9, NULL);
+INSERT INTO "Positions" ("Id", "NameRu", "SortOrder", "BoxIndex") VALUES ('caged-g', 'CAGED · G', 10, NULL);
+INSERT INTO "Positions" ("Id", "NameRu", "SortOrder", "BoxIndex") VALUES ('3nps-1', '3NPS · 1', 11, NULL);
+INSERT INTO "Positions" ("Id", "NameRu", "SortOrder", "BoxIndex") VALUES ('3nps-2', '3NPS · 2', 12, NULL);
+INSERT INTO "Positions" ("Id", "NameRu", "SortOrder", "BoxIndex") VALUES ('3nps-3', '3NPS · 3', 13, NULL);
+INSERT INTO "Positions" ("Id", "NameRu", "SortOrder", "BoxIndex") VALUES ('3nps-4', '3NPS · 4', 14, NULL);
+INSERT INTO "Positions" ("Id", "NameRu", "SortOrder", "BoxIndex") VALUES ('3nps-5', '3NPS · 5', 15, NULL);
+INSERT INTO "Positions" ("Id", "NameRu", "SortOrder", "BoxIndex") VALUES ('3nps-6', '3NPS · 6', 16, NULL);
+INSERT INTO "Positions" ("Id", "NameRu", "SortOrder", "BoxIndex") VALUES ('3nps-7', '3NPS · 7', 17, NULL);
+INSERT INTO "Positions" ("Id", "NameRu", "SortOrder", "BoxIndex") VALUES ('1@12', 'Позиция 1 · +12', 18, NULL);
+INSERT INTO "Positions" ("Id", "NameRu", "SortOrder", "BoxIndex") VALUES ('2@12', 'Позиция 2 · +12', 19, NULL);
+INSERT INTO "Positions" ("Id", "NameRu", "SortOrder", "BoxIndex") VALUES ('3@12', 'Позиция 3 · +12', 20, NULL);
+INSERT INTO "Positions" ("Id", "NameRu", "SortOrder", "BoxIndex") VALUES ('4@12', 'Позиция 4 · +12', 21, NULL);
+INSERT INTO "Positions" ("Id", "NameRu", "SortOrder", "BoxIndex") VALUES ('5@12', 'Позиция 5 · +12', 22, NULL);
+INSERT INTO "Positions" ("Id", "NameRu", "SortOrder", "BoxIndex") VALUES ('caged-e@12', 'CAGED · E · +12', 23, NULL);
+INSERT INTO "Positions" ("Id", "NameRu", "SortOrder", "BoxIndex") VALUES ('caged-d@12', 'CAGED · D · +12', 24, NULL);
+INSERT INTO "Positions" ("Id", "NameRu", "SortOrder", "BoxIndex") VALUES ('caged-c@12', 'CAGED · C · +12', 25, NULL);
+INSERT INTO "Positions" ("Id", "NameRu", "SortOrder", "BoxIndex") VALUES ('caged-a@12', 'CAGED · A · +12', 26, NULL);
+INSERT INTO "Positions" ("Id", "NameRu", "SortOrder", "BoxIndex") VALUES ('caged-g@12', 'CAGED · G · +12', 27, NULL);
+INSERT INTO "Positions" ("Id", "NameRu", "SortOrder", "BoxIndex") VALUES ('3nps-1@12', '3NPS · 1 · +12', 28, NULL);
+INSERT INTO "Positions" ("Id", "NameRu", "SortOrder", "BoxIndex") VALUES ('3nps-2@12', '3NPS · 2 · +12', 29, NULL);
+INSERT INTO "Positions" ("Id", "NameRu", "SortOrder", "BoxIndex") VALUES ('3nps-3@12', '3NPS · 3 · +12', 30, NULL);
+INSERT INTO "Positions" ("Id", "NameRu", "SortOrder", "BoxIndex") VALUES ('3nps-4@12', '3NPS · 4 · +12', 31, NULL);
+INSERT INTO "Positions" ("Id", "NameRu", "SortOrder", "BoxIndex") VALUES ('3nps-5@12', '3NPS · 5 · +12', 32, NULL);
+INSERT INTO "Positions" ("Id", "NameRu", "SortOrder", "BoxIndex") VALUES ('3nps-6@12', '3NPS · 6 · +12', 33, NULL);
+INSERT INTO "Positions" ("Id", "NameRu", "SortOrder", "BoxIndex") VALUES ('3nps-7@12', '3NPS · 7 · +12', 34, NULL);
 INSERT INTO "PositionBoxCells" ("Id", "PositionId", "LowStringIndex", "StringIndex", "FretOffset", "SortOrder") VALUES (1, '1', 0, 5, 0, 0);
 INSERT INTO "PositionBoxCells" ("Id", "PositionId", "LowStringIndex", "StringIndex", "FretOffset", "SortOrder") VALUES (2, '1', 0, 5, 3, 1);
 INSERT INTO "PositionBoxCells" ("Id", "PositionId", "LowStringIndex", "StringIndex", "FretOffset", "SortOrder") VALUES (3, '1', 1, 4, 0, 0);
@@ -455,5 +486,6 @@ INSERT INTO "UserSettings" ("Key", "Value") VALUES ('loop', 'true');
 INSERT INTO "UserSettings" ("Key", "Value") VALUES ('metronome', 'false');
 INSERT INTO "UserSettings" ("Key", "Value") VALUES ('musicVolume', '0.8');
 INSERT INTO "UserSettings" ("Key", "Value") VALUES ('theme', 'studio');
+PRAGMA user_version = 1;
 COMMIT;
 PRAGMA foreign_keys = ON;

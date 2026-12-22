@@ -1,30 +1,88 @@
+using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Gamma.Desktop.ViewModels;
 
 namespace Gamma.Desktop.Views;
 
 public partial class MainWindow : Window
 {
+    private MainWindowViewModel? model;
+    private StudyWindow? studyWindow;
+
     public MainWindow()
     {
         InitializeComponent();
+        SizeChanged += (_, e) => Classes.Set("compact", e.NewSize.Width <= 1040 || e.NewSize.Height < 700);
+        DataContextChanged += (_, _) =>
+        {
+            if (model is not null)
+            {
+                model.CloseRequested -= Close;
+                model.Player.PropertyChanged -= OnPlayerChanged;
+                studyWindow?.Close();
+            }
+            model = DataContext as MainWindowViewModel;
+            if (model is not null)
+            {
+                model.CloseRequested += Close;
+                model.Player.PropertyChanged += OnPlayerChanged;
+            }
+        };
+        Closed += (_, _) => DataContext = null;
+        Closing += (_, args) =>
+        {
+            if (model?.CanClose() == false)
+                args.Cancel = true;
+        };
+        LeavePrompt.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty && LeavePrompt.IsVisible)
+                Dispatcher.UIThread.Post(() => StayButton.Focus());
+        };
+    }
+
+    private void OnPlayerChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(PlayerBarViewModel.IsPlaying) || model is null) return;
+        var player = model.Player;
+        if (!player.IsPlaying || !player.Study)
+        {
+            studyWindow?.Close();
+            return;
+        }
+
+        studyWindow = new StudyWindow { DataContext = model };
+        studyWindow.Closed += (_, _) =>
+        {
+            studyWindow = null;
+            if (player.IsPlaying && player.Study) player.Pause();
+        };
+        studyWindow.Show(this);
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (e.Handled || e.Key != Key.Space)
+        if (e.Handled || model is null)
+            return;
+        if (model.ConfirmLeave && e.Key == Key.Escape)
+        {
+            model.StayCommand.Execute().Subscribe();
+            e.Handled = true;
+            return;
+        }
+        if (e.Key != Key.Space || e.KeyModifiers != KeyModifiers.None || !model.IsPractice || model.Progress.Visible || model.Workspace?.Tab.Selecting == true ||
+            model.IsLoading || model.ConfirmLeave)
             return;
 
-        var focused = FocusManager?.GetFocusedElement();
-        if (focused is TextBox or NumericUpDown or Button or ComboBox or Slider)
-            return;
-
-        if (DataContext is not MainWindowViewModel viewModel)
+        if (FocusManager?.GetFocusedElement() is Control control &&
+            control.GetSelfAndVisualAncestors().Any(c => c is TextBox or NumericUpDown or Button or ComboBox or Slider or CheckBox))
             return;
 
         e.Handled = true;
-        viewModel.Player.TogglePlayPause();
+        model.Player.TogglePlayPause();
     }
 }

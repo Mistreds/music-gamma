@@ -1,123 +1,47 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Gamma.Desktop.ViewModels"
+             xmlns:views="using:Gamma.Desktop.Views"
              x:Class="Gamma.Desktop.Views.CatalogView"
-             x:DataType="vm:CatalogViewModel"
-             x:CompileBindings="True">
-  <ScrollViewer>
-    <StackPanel Margin="16" Spacing="18">
-      <StackPanel Spacing="8">
-        <TextBlock Classes="section" Text="Тоника"/>
-        <ItemsControl ItemsSource="{Binding Roots}">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-              <WrapPanel Orientation="Horizontal"/>
-            </ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:SelectableItem">
-              <Button Classes="chip" Classes.selected="{Binding IsSelected}"
-                      Margin="0,0,6,6"
-                      Content="{Binding Label}"
-                      Command="{Binding SelectCommand}"/>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </StackPanel>
-
-      <StackPanel Spacing="8">
-        <TextBlock Classes="section" Text="Раздел"/>
-        <ItemsControl ItemsSource="{Binding Categories}">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-              <WrapPanel Orientation="Horizontal"/>
-            </ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:SelectableItem">
-              <Button Classes="chip" Classes.selected="{Binding IsSelected}"
-                      Margin="0,0,6,6"
-                      Content="{Binding Label}"
-                      Command="{Binding SelectCommand}"/>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </StackPanel>
-
-      <StackPanel Spacing="8">
-        <TextBlock Classes="section" Text="Гамма / лад"/>
-        <ItemsControl ItemsSource="{Binding Scales}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:SelectableItem">
-              <Button Classes="scale" Classes.selected="{Binding IsSelected}"
-                      Margin="0,0,0,4"
-                      Command="{Binding SelectCommand}">
-                <StackPanel Spacing="2">
-                  <TextBlock Text="{Binding Label}"/>
-                  <TextBlock Classes="muted" FontSize="12" Text="{Binding Subtitle}" IsVisible="{Binding HasSubtitle}"/>
-                </StackPanel>
-              </Button>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </StackPanel>
-
-      <StackPanel Spacing="8">
-        <TextBlock Classes="section" Text="Позиция"/>
-        <ItemsControl ItemsSource="{Binding Positions}">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-              <WrapPanel Orientation="Horizontal"/>
-            </ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:SelectableItem">
-              <Button Classes="chip" Classes.selected="{Binding IsSelected}"
-                      Margin="0,0,6,6"
-                      Content="{Binding Label}"
-                      Command="{Binding SelectCommand}"/>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </StackPanel>
-
-      <StackPanel Spacing="8">
-        <TextBlock Classes="section" Text="Подписи"/>
-        <ItemsControl ItemsSource="{Binding LabelModes}">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-              <WrapPanel Orientation="Horizontal"/>
-            </ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:SelectableItem">
-              <Button Classes="chip" Classes.selected="{Binding IsSelected}"
-                      Margin="0,0,6,6"
-                      Content="{Binding Label}"
-                      Command="{Binding SelectCommand}"/>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </StackPanel>
-
-      <StackPanel Spacing="8">
-        <TextBlock Classes="section" Text="Направление"/>
-        <ItemsControl ItemsSource="{Binding Directions}">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-              <WrapPanel Orientation="Horizontal"/>
-            </ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:SelectableItem">
-              <Button Classes="chip" Classes.selected="{Binding IsSelected}"
-                      Margin="0,0,6,6"
-                      Content="{Binding Label}"
-                      Command="{Binding SelectCommand}"/>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </StackPanel>
-    </StackPanel>
-  </ScrollViewer>
+             x:DataType="vm:MainWindowViewModel" x:CompileBindings="True">
+  <Grid RowDefinitions="Auto,*" Margin="24,20" RowSpacing="20">
+    <TextBlock Classes="title" Text="Библиотека гамм"/>
+    <Grid Grid.Row="1" ColumnDefinitions="0.8*,1.6*" ColumnSpacing="20">
+      <Grid RowDefinitions="Auto,*" RowSpacing="10">
+        <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Категория" ItemsSource="{Binding Catalog.Categories}"
+                  SelectedItem="{Binding Catalog.Category, Mode=TwoWay}"/>
+        <ScrollViewer Grid.Row="1">
+          <ItemsControl ItemsSource="{Binding Catalog.Scales}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:SelectableItem">
+                <Button Classes="scale" Classes.selected="{Binding IsSelected}" Command="{Binding SelectCommand}" Margin="0,0,6,3">
+                  <StackPanel Spacing="3">
+                    <TextBlock Text="{Binding Label}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                    <TextBlock Classes="muted" FontSize="12" Text="{Binding Subtitle}" TextWrapping="Wrap"/>
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </Grid>
+      <Border Classes="panel" Grid.Column="1" Padding="22">
+        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="16">
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+            <TextBlock Classes="section" Text="Карточка гаммы" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="1" Classes="muted" Text="Тоника" VerticalAlignment="Center"/>
+            <ComboBox Grid.Column="2" Width="78" AutomationProperties.Name="Тоника в библиотеке"
+                      ItemsSource="{Binding Catalog.RootNames}" SelectedItem="{Binding Catalog.RootId, Mode=TwoWay}"/>
+          </Grid>
+          <ScrollViewer Grid.Row="1">
+            <views:KnowledgeView DataContext="{Binding Catalog.Card}" Margin="0,0,12,0"/>
+          </ScrollViewer>
+          <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="10" IsEnabled="{Binding !IsLoading}">
+            <Button Content="Изучить" Command="{Binding NavigateCommand}" CommandParameter="theory"/>
+            <Button Classes="primary" Content="Тренироваться" Command="{Binding TrainCommand}"/>
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+  </Grid>
 </UserControl>

@@ -55,10 +55,21 @@ public sealed record FretOverrideWrite(
     int? Finger,
     bool Accent);
 
-public sealed record CustomTabStepWrite(int StepOrder, int StringIndex, int Fret, string? Duration);
+public sealed record CustomTabStepWrite(int StepOrder, int StringIndex, int Fret, string? Duration, int? Finger = null);
 
 public sealed record CustomTabWrite(
     string ScaleId,
     string PositionId,
     string? RootId,
     IReadOnlyList<CustomTabStepWrite> Steps);
+
+public sealed record LessonWrite(string Id, string Title, string Body);
+
+// A null tab leaves the stored sequence untouched. An empty one restores the automatic run.
+public sealed record ExerciseEdit(
+    string ScaleId,
+    ScaleTextUpdate? Text,
+    IReadOnlyList<ScaleStepWrite>? Formula,
+    IReadOnlyList<FretOverrideWrite> Overrides,
+    CustomTabWrite? Tab,
+    IReadOnlyList<LessonWrite> Lessons);

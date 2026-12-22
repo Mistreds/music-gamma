@@ -1,73 +1,49 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Gamma.Desktop.ViewModels"
+             xmlns:views="using:Gamma.Desktop.Views"
              x:Class="Gamma.Desktop.Views.TabStaffView"
-             x:DataType="vm:TabStaffViewModel"
-             x:CompileBindings="True">
-  <Border Classes="panel">
-    <StackPanel Spacing="10">
-      <Grid ColumnDefinitions="*,Auto">
-        <TextBlock Classes="section" Text="Таб · как в плеере: курсор идёт по нотам"/>
-        <TextBlock Grid.Column="1" Classes="kicker" Text="{Binding SourceLabel}"/>
+             x:DataType="vm:TabStaffViewModel" x:CompileBindings="True">
+  <Border CornerRadius="10" Background="{DynamicResource ThemePanelBrush}" Padding="8,6,12,6">
+    <Grid>
+      <TextBlock Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasSteps}"
+                 Text="В этой позиции нет нот для воспроизведения."/>
+      <Grid ColumnDefinitions="28,*" IsVisible="{Binding HasSteps}">
+        <ItemsControl ItemsSource="{Binding Strings}" Margin="0,0,0,28">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="x:String">
+              <TextBlock Classes="muted" Text="{Binding}" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <ItemsControl Grid.Column="1" ItemsSource="{Binding Strings}" Margin="0,0,0,28">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="x:String">
+              <Border Height="1" VerticalAlignment="Center" Background="{DynamicResource ThemeStringBrush}"/>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <ScrollViewer Grid.Column="1" x:Name="StaffScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+          <ItemsControl ItemsSource="{Binding Columns}" Margin="0,0,0,8" MinWidth="{Binding StaffWidth}" HorizontalAlignment="Stretch">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:TabColumnViewModel">
+                <Border Classes="column" Classes.selected="{Binding InRange}" Classes.now="{Binding IsCurrent}">
+                  <Grid RowDefinitions="*,*,*,*,*,*,20">
+                    <TextBlock Grid.Row="6" Classes="muted" FontSize="11" Text="{Binding Finger}" HorizontalAlignment="Center"/>
+                    <TextBlock Grid.Row="6" FontSize="10" Text="{Binding Result}" FontWeight="Bold" Classes="accent" HorizontalAlignment="Right"/>
+                    <Button Grid.Row="{Binding StringIndex}" Classes="tabNote" Classes.now="{Binding IsCurrent}"
+                            Content="{Binding Label}" Command="{Binding Play}" AutomationProperties.Name="{Binding Hint}"
+                            ToolTip.Tip="{Binding Hint}"/>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
       </Grid>
-      <TextBlock Classes="muted" IsVisible="{Binding !HasSteps}" Text="В этой позиции нет нот выбранной гаммы."/>
-      <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" IsVisible="{Binding HasSteps}">
-        <ItemsControl ItemsSource="{Binding Lines}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:TabLineViewModel">
-              <StackPanel Orientation="Horizontal">
-                <TextBlock Width="32" VerticalAlignment="Center" Classes="muted"
-                           FontFamily="Cascadia Mono, Consolas, monospace" Text="{Binding Label}"/>
-                <ItemsControl ItemsSource="{Binding Cells}">
-                  <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                      <StackPanel Orientation="Horizontal"/>
-                    </ItemsPanelTemplate>
-                  </ItemsControl.ItemsPanel>
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:TabCellViewModel">
-                      <Button Classes="tab"
-                              Classes.on="{Binding HasNote}"
-                              Classes.root="{Binding IsRoot}"
-                              Classes.now="{Binding IsCurrent}"
-                              Content="{Binding Text}"
-                              Command="{Binding PlayCommand}"/>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </StackPanel>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </ScrollViewer>
-
-      <StackPanel Spacing="8" IsVisible="{Binding IsEditMode}">
-        <TextBlock Classes="muted" TextWrapping="Wrap"
-                   Text="Добавляйте, удаляйте и переставляйте шаги. Номер лада пишется в базу. Сброс возвращает автоматический прогон."/>
-        <ItemsControl ItemsSource="{Binding Steps}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:TabStepEditViewModel">
-              <Grid ColumnDefinitions="70,90,70,Auto,Auto,Auto,Auto" Margin="0,0,0,6">
-                <TextBlock VerticalAlignment="Center" Text="{Binding Title}"/>
-                <ComboBox Grid.Column="1" Margin="0,0,6,0"
-                          ItemsSource="{Binding StringNames}"
-                          SelectedIndex="{Binding StringIndex, Mode=TwoWay}"/>
-                <TextBox Grid.Column="2" Margin="0,0,6,0" Text="{Binding FretText, Mode=TwoWay}"/>
-                <Button Grid.Column="3" Classes="chip" Margin="0,0,6,0" Content="←" Command="{Binding MoveLeftCommand}"/>
-                <Button Grid.Column="4" Classes="chip" Margin="0,0,6,0" Content="→" Command="{Binding MoveRightCommand}"/>
-                <Button Grid.Column="5" Classes="chip" Margin="0,0,6,0" Content="Убрать" Command="{Binding RemoveCommand}"/>
-                <Button Grid.Column="6" Classes="chip" Content="Записать" Command="{Binding CommitCommand}"/>
-              </Grid>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-        <StackPanel Orientation="Horizontal" Spacing="8">
-          <Button Classes="chip" Content="Добавить шаг" Command="{Binding AddStepCommand}"/>
-          <Button Classes="chip" Content="Сохранить таб" Command="{Binding SaveCommand}"/>
-          <Button Classes="chip" Content="Сбросить к авто" Command="{Binding ClearCommand}" IsVisible="{Binding IsCustom}"/>
-        </StackPanel>
-      </StackPanel>
-      <TextBlock Foreground="{DynamicResource ThemePlayBrush}" TextWrapping="Wrap" Text="{Binding StatusMessage}"/>
-    </StackPanel>
+    </Grid>
   </Border>
 </UserControl>

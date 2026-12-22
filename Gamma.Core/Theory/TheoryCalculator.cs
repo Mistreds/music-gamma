@@ -11,7 +11,7 @@ public sealed class TheoryCalculator(ITheoryRepository repository)
         CancellationToken cancellationToken = default)
     {
         var tuning = await repository.GetDefaultTuningAsync(cancellationToken).ConfigureAwait(false);
-        return await BoxCellsAsync(root, boxIndex, tuning, cancellationToken).ConfigureAwait(false);
+        return BoxCells(root, tuning, await LoadBoxAsync(boxIndex, cancellationToken).ConfigureAwait(false));
     }
 
     public Task<IReadOnlyList<FretCell>> VisibleCellsAsync(
@@ -99,54 +99,37 @@ public sealed class TheoryCalculator(ITheoryRepository repository)
         string? rootId,
         CancellationToken cancellationToken)
     {
-        IReadOnlyList<FretCell> cells;
-        if (positionId == PositionIds.Neck)
-            cells = NeckCells(root, scale, tuning);
-        else if (scale.Id == "major-pentatonic")
-        {
-            var relativeMinor = new PitchClass(root.Value - 3);
-            cells = await BoxCellsAsync(relativeMinor, MajorPentatonicBoxIndex(positionId), tuning, cancellationToken)
-                .ConfigureAwait(false);
-        }
-        else if (scale.Id == "minor-pentatonic")
-            cells = await BoxCellsAsync(root, BoxIndex(positionId), tuning, cancellationToken).ConfigureAwait(false);
-        else
-            cells = await ScaleBoxCellsAsync(root, BoxIndex(positionId), scale, tuning, cancellationToken).ConfigureAwait(false);
-
-        return await ApplyOverridesAsync(cells, scale, root, positionId, tuning, rootId, cancellationToken)
-            .ConfigureAwait(false);
-    }
-
-    private async Task<IReadOnlyList<FretCell>> ApplyOverridesAsync(
-        IReadOnlyList<FretCell> cells,
-        ScaleEntity scale,
-        PitchClass root,
-        string positionId,
-        TuningEntity tuning,
-        string? rootId,
-        CancellationToken cancellationToken)
-    {
+        var shape = await LoadShapeAsync(scale.Id, positionId, cancellationToken).ConfigureAwait(false);
         var globals = await repository.GetFretOverridesAsync(scale.Id, positionId, null, cancellationToken)
             .ConfigureAwait(false);
         IReadOnlyList<FretOverrideEntity> specific = string.IsNullOrEmpty(rootId)
             ? []
             : await repository.GetFretOverridesAsync(scale.Id, positionId, rootId, cancellationToken).ConfigureAwait(false);
-        if (globals.Count == 0 && specific.Count == 0)
-            return cells;
-
-        var edited = new List<FretCell>(cells);
-        ApplyOverrideList(edited, globals, root, tuning);
-        ApplyOverrideList(edited, specific, root, tuning);
-        return edited;
+        return CalculateCells(scale, root, positionId, tuning, shape, globals.Concat(specific));
     }
 
-    private static void ApplyOverrideList(
-        List<FretCell> cells,
-        IReadOnlyList<FretOverrideEntity> overrides,
-        PitchClass root,
-        TuningEntity tuning)
+    public async Task<IReadOnlyList<PositionBoxCellEntity>> LoadShapeAsync(
+        string scaleId, string positionId, CancellationToken cancellationToken = default)
     {
-        foreach (var item in overrides)
+        if (!PositionCatalog.All.Any(p => p.Id == positionId))
+            throw new ArgumentException("Неизвестная позиция.", nameof(positionId));
+        var key = PositionCatalog.BaseId(positionId);
+        if (!int.TryParse(key, out var number))
+            return [];
+        var index = (number - 1 + PositionBuilder.Rotation(scaleId)) % 5;
+        return await LoadBoxAsync(index, cancellationToken).ConfigureAwait(false);
+    }
+
+    // The editor and the saved exercise use the same calculation, including override precedence.
+    public static IReadOnlyList<FretCell> CalculateCells(
+        ScaleEntity scale, PitchClass root, string positionId, TuningEntity tuning,
+        IReadOnlyList<PositionBoxCellEntity> shape, IEnumerable<FretOverrideEntity> overrides)
+    {
+        var cells = positionId == PositionIds.Neck
+            ? NeckCells(root, scale, tuning)
+            : PositionBuilder.Build(scale, root, positionId, tuning, shape);
+
+        foreach (var item in overrides.OrderBy(o => o.RootId is not null))
         {
             if (!FretOverridePlacement.TryResolve(item, tuning, root, out var fret))
                 continue;
@@ -158,15 +141,12 @@ public sealed class TheoryCalculator(ITheoryRepository repository)
 
             AddCell(cells, item.StringIndex, fret, tuning.FretCount);
         }
+        return cells;
     }
 
-    private async Task<IReadOnlyList<FretCell>> BoxCellsAsync(
-        PitchClass root,
-        int boxIndex,
-        TuningEntity tuning,
-        CancellationToken cancellationToken)
+    private static List<FretCell> BoxCells(
+        PitchClass root, TuningEntity tuning, IReadOnlyList<PositionBoxCellEntity> offsets)
     {
-        var offsets = await LoadBoxAsync(boxIndex, cancellationToken).ConfigureAwait(false);
         var rootFret = NoteSpelling.RootFretOnLowE(root.Value);
         var shift = BoxOctaveShift(rootFret, offsets, tuning.FretCount);
         var cells = new List<FretCell>();
@@ -181,59 +161,11 @@ public sealed class TheoryCalculator(ITheoryRepository repository)
         return cells;
     }
 
-    private async Task<IReadOnlyList<FretCell>> ScaleBoxCellsAsync(
-        PitchClass root,
-        int boxIndex,
-        ScaleEntity scale,
-        TuningEntity tuning,
-        CancellationToken cancellationToken)
-    {
-        var offsets = await LoadBoxAsync(boxIndex, cancellationToken).ConfigureAwait(false);
-        var rootFret = NoteSpelling.RootFretOnLowE(root.Value);
-        var shift = BoxOctaveShift(rootFret, offsets, tuning.FretCount);
-        var pitchClasses = Harmony.PitchClassSet(root, scale.Steps.Select(step => step.SemitoneOffset).ToArray());
-        var midiByString = tuning.Strings.ToDictionary(guitarString => guitarString.StringIndex, guitarString => guitarString.Midi);
-        var cells = new List<FretCell>();
-
-        foreach (var group in offsets.GroupBy(cell => cell.LowStringIndex).OrderBy(group => group.Key))
-        {
-            var ordered = group.OrderBy(cell => cell.SortOrder).ToArray();
-            var stringIndex = ordered[0].StringIndex;
-            if (!midiByString.TryGetValue(stringIndex, out var midi))
-                continue;
-
-            var min = ordered[0].FretOffset;
-            var max = ordered[0].FretOffset;
-            foreach (var offset in ordered)
-            {
-                if (offset.FretOffset < min)
-                    min = offset.FretOffset;
-                if (offset.FretOffset > max)
-                    max = offset.FretOffset;
-            }
-
-            for (var semitone = min - 1; semitone <= max + 1; semitone++)
-            {
-                var fret = rootFret + semitone + shift;
-                if ((uint)fret > (uint)tuning.FretCount)
-                    continue;
-                if (!pitchClasses.Contains(NoteSpelling.Wrap(midi + fret)))
-                    continue;
-                AddCell(cells, stringIndex, fret, tuning.FretCount);
-            }
-        }
-
-        return cells;
-    }
-
     private async Task<IReadOnlyList<PositionBoxCellEntity>> LoadBoxAsync(int boxIndex, CancellationToken cancellationToken)
     {
         var positionId = PositionIdForBox(boxIndex);
         var offsets = await repository.GetPositionBoxCellsAsync(positionId, cancellationToken).ConfigureAwait(false);
-        if (offsets.Count > 0 || positionId == PositionIds.One)
-            return offsets;
-
-        return await repository.GetPositionBoxCellsAsync(PositionIds.One, cancellationToken).ConfigureAwait(false);
+        return offsets;
     }
 
     private static List<FretCell> NeckCells(PitchClass root, ScaleEntity scale, TuningEntity tuning)
@@ -252,7 +184,7 @@ public sealed class TheoryCalculator(ITheoryRepository repository)
         return cells;
     }
 
-    private static IReadOnlyList<TabEvent> BuildRun(
+    public static IReadOnlyList<TabEvent> BuildRun(
         ScaleEntity scale,
         PitchClass root,
         bool flat,
@@ -272,29 +204,11 @@ public sealed class TheoryCalculator(ITheoryRepository repository)
                 cell.Fret,
                 midi,
                 new PitchClass(pitchClass),
-                NoteSpelling.Name(pitchClass, flat),
+                Harmony.NoteAt(root, flat, scale, pitchClass),
                 Harmony.DegreeAt(root, pitchClass, scale) ?? ""));
         }
 
-        events.Sort(static (left, right) =>
-        {
-            var byMidi = left.Midi.CompareTo(right.Midi);
-            if (byMidi != 0)
-                return byMidi;
-            var byString = right.StringIndex.CompareTo(left.StringIndex);
-            if (byString != 0)
-                return byString;
-            return left.Fret.CompareTo(right.Fret);
-        });
-
-        var unique = new List<TabEvent>(events.Count);
-        foreach (var tabEvent in events)
-        {
-            if (unique.Count > 0 && unique[^1].Midi == tabEvent.Midi)
-                continue;
-            unique.Add(tabEvent);
-        }
-
+        var unique = FingeringPlanner.Route(events);
         if (unique.Count == 0 || direction == RunDirection.Up)
             return unique;
         if (direction == RunDirection.Down)
@@ -346,18 +260,5 @@ public sealed class TheoryCalculator(ITheoryRepository repository)
     private static string PositionIdForBox(int boxIndex) =>
         boxIndex is >= 0 and <= 4
             ? (boxIndex + 1).ToString(CultureInfo.InvariantCulture)
-            : PositionIds.One;
-
-    private static int BoxIndex(string positionId) =>
-        int.TryParse(positionId, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number)
-            ? number - 1
-            : 0;
-
-    private static int MajorPentatonicBoxIndex(string positionId)
-    {
-        if (!int.TryParse(positionId, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number))
-            return 0;
-        var index = number % 5;
-        return index < 0 ? index + 5 : index;
-    }
+            : throw new ArgumentOutOfRangeException(nameof(boxIndex));
 }

@@ -128,7 +128,7 @@ public sealed class PlaybackEngineTests
 
         Assert.Equal([0, 1, 0, 1], hits.Take(4).Select(hit => hit.Index).ToArray());
         Assert.True(hits[2].Click);
-        Assert.True(hits[2].Accent);
+        Assert.False(hits[2].Accent);
 
         var paused = hits.Count;
         scheduler.Pause();
@@ -155,6 +155,70 @@ public sealed class PlaybackEngineTests
         Assert.True(scheduler.Completed);
         Assert.Equal(-1, scheduler.Index);
         Assert.Equal([0, 1], hits.Select(hit => hit.Index).ToArray());
+    }
+
+    [Fact]
+    public void PauseDiscardsLookaheadAndResumesAfterLastAudibleNote()
+    {
+        var scheduler = new TabScheduler { Bpm = 120, Loop = true, Metronome = true };
+        int[] notes = [45, 48, 50, 52, 55, 57, 60];
+        var hits = new List<ScheduledHit>();
+        scheduler.Begin(0, resume: false);
+        scheduler.Collect(1.45, notes, hits);
+        Assert.Equal(0.25, scheduler.StepSeconds);
+        Assert.Equal(1.31, hits[5].TimeSeconds, 6);
+        Assert.Equal(1.56, hits[6].TimeSeconds, 6);
+
+        scheduler.PauseAt(5);
+        hits.Clear();
+        scheduler.Collect(2, notes, hits);
+        Assert.Empty(hits);
+        scheduler.Begin(3, resume: true);
+        scheduler.Collect(3, notes, hits);
+        Assert.Equal(60, Assert.Single(hits).Midi);
+        Assert.True(hits[0].Click);
+        scheduler.Collect(3.2, notes, hits);
+        Assert.Equal(0, hits[1].Index);
+        Assert.False(hits[1].Click);
+        Assert.False(hits[1].Accent);
+        scheduler.Collect(3.5, notes, hits);
+        Assert.True(hits[2].Accent);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(5)]
+    [InlineData(7)]
+    [InlineData(23)]
+    public void PulseIsIndependentOfPhraseLength(int length)
+    {
+        var clock = new TabScheduler { Loop = true, Metronome = true, Bpm = 120 };
+        clock.Begin(0, false);
+        var hits = new List<ScheduledHit>();
+        clock.Collect(12 - TabScheduler.LookaheadSeconds, new int[length], hits);
+        Assert.Equal(48, hits.Count);
+        for (int i = 0; i < hits.Count; i++)
+        {
+            Assert.Equal(i / length, hits[i].Lap);
+            Assert.Equal(i % length, hits[i].Index);
+            Assert.Equal(i % 2 == 0, hits[i].Click);
+            Assert.Equal(i % 8 == 0, hits[i].Accent);
+            Assert.Equal(12000 * i, Math.Round((hits[i].TimeSeconds - hits[0].TimeSeconds) * 48000));
+        }
+    }
+
+    [Fact]
+    public void MergesOnlyAutomaticTurnaroundsAndAppliesTempoAtLapStart()
+    {
+        var scheduler = new TabScheduler { Loop = true, Bpm = 120, JoinEnds = true };
+        int[] notes = [45, 48, 45];
+        var hits = new List<ScheduledHit>();
+        scheduler.Begin(0, false);
+        scheduler.NextLapBpm = 100;
+        scheduler.Collect(1, notes, hits);
+        Assert.Equal([0, 1, 0, 1, 0], hits.Select(h => h.Index));
+        Assert.Equal([120d, 120d, 100d, 100d, 100d], hits.Select(h => h.Bpm));
     }
 
     [Fact]

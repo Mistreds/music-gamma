@@ -153,6 +153,8 @@ internal sealed class FretOverrideRow
 
     public int? Finger { get; set; }
 
+    public int? LegacyLimit { get; set; }
+
     public bool Accent { get; set; }
 }
 
@@ -180,6 +182,8 @@ internal sealed class CustomTabStepRow
     public int StringIndex { get; set; }
 
     public int Fret { get; set; }
+
+    public int? Finger { get; set; }
 
     public string? Duration { get; set; }
 

@@ -1,4 +1,5 @@
 using Gamma.Data;
+using Microsoft.Data.Sqlite;
 
 namespace Gamma.Tests.Theory;
 
@@ -38,10 +39,10 @@ public sealed class FileDatabaseTests
             Assert.Equal(14, roots.Count);
             Assert.Equal(12, intervals.Count);
             Assert.Equal("ч5", intervals[7].Name);
-            Assert.Equal(6, positions.Count);
+            Assert.Equal(35, positions.Count);
             Assert.Equal(60, boxCells);
-            Assert.Equal(15, tuning.FretCount);
-            Assert.Equal([3, 5, 7, 9, 12, 15], tuning.InlayFrets);
+            Assert.Equal(24, tuning.FretCount);
+            Assert.Equal([3, 5, 7, 9, 12, 15, 17, 19, 21, 24], tuning.InlayFrets);
             Assert.Equal([64, 59, 55, 50, 45, 40], tuning.Strings.Select(item => item.Midi));
 
             await session.ExportSeedAsync(seedPath);
@@ -52,6 +53,29 @@ public sealed class FileDatabaseTests
         Assert.Contains("minor-pentatonic", sql, StringComparison.Ordinal);
         Assert.Contains("CREATE TABLE", sql, StringComparison.Ordinal);
         Assert.Contains("TheoryLessons", sql, StringComparison.Ordinal);
+
+        await using (var restored = new SqliteConnection(GammaDatabase.InMemoryConnectionString))
+        {
+            await restored.OpenAsync();
+            using var command = restored.CreateCommand();
+            command.CommandText = sql;
+            await command.ExecuteNonQueryAsync();
+            command.CommandText = "PRAGMA foreign_key_check";
+            Assert.Null(await command.ExecuteScalarAsync());
+            command.CommandText = "SELECT COUNT(*) FROM Positions";
+            Assert.Equal(35L, await command.ExecuteScalarAsync());
+            command.CommandText = "SELECT COUNT(*) FROM Scales";
+            Assert.Equal(20L, await command.ExecuteScalarAsync());
+            command.CommandText = "SELECT FretCount FROM Tunings WHERE IsDefault=1";
+            Assert.Equal(24L, await command.ExecuteScalarAsync());
+            command.CommandText = """
+                INSERT INTO CustomTabSequences(ScaleId, PositionId, RootId)
+                VALUES ('ionian', 'caged-e', NULL)
+                """;
+            await command.ExecuteNonQueryAsync();
+            var duplicate = await Assert.ThrowsAsync<SqliteException>(() => command.ExecuteNonQueryAsync());
+            Assert.Equal(19, duplicate.SqliteErrorCode);
+        }
 
         await using var reopened = await TheorySession.OpenProjectAsync();
         var persisted = await reopened.Repository.GetScalesAsync();

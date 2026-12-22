@@ -48,6 +48,41 @@ public static class Harmony
             : null;
     }
 
+    public static string NoteAt(PitchClass root, bool flat, ScaleEntity scale, int pitch) =>
+        NoteSpelling.Spell(root.Value, flat, pitch - root.Value, DegreeAt(root, pitch, scale));
+
+    public static string Skeleton(ScaleEntity scale) => string.Join("  ", scale.Steps
+        .Where(s => NoteSpelling.DegreeIndex(s.DegreeLabel) is 0 or 2 or 4 or 6)
+        .GroupBy(s => NoteSpelling.DegreeIndex(s.DegreeLabel))
+        .Select(g => g.OrderBy(s => s.DegreeLabel.Length).First().DegreeLabel));
+
+    public static IReadOnlyList<string> Intervals(ScaleEntity scale, IReadOnlyDictionary<int, string> names)
+    {
+        var steps = scale.Steps;
+        var fallback = ConsecutiveIntervals(steps.Select(s => s.SemitoneOffset).ToArray(), names);
+        return steps.Select((s, i) =>
+        {
+            var next = steps[(i + 1) % steps.Count];
+            int a = NoteSpelling.DegreeIndex(s.DegreeLabel), b = NoteSpelling.DegreeIndex(next.DegreeLabel);
+            if (a < 0 || b < 0)
+                return fallback[i];
+            int semitones = NoteSpelling.Wrap(next.SemitoneOffset - s.SemitoneOffset);
+            if (steps.Count == 1) return "ч8";
+            int letters = (b - a + 7) % 7;
+            int[] major = [0, 2, 4, 5, 7, 9, 11];
+            var perfect = letters is 0 or 3 or 4;
+            var quality = (semitones - major[letters]) switch
+            {
+                0 => perfect ? "ч" : "б",
+                -1 => perfect ? "ум" : "м",
+                1 => "ув",
+                -2 when !perfect => "ум",
+                _ => null
+            };
+            return quality is null ? fallback[i] : quality + (letters + 1);
+        }).ToArray();
+    }
+
     public static string ChordTones(IReadOnlyList<int> steps)
     {
         var has = (int interval) => steps.Contains(interval);
@@ -109,7 +144,7 @@ public static class Harmony
             var degree = string.IsNullOrEmpty(steps[i].DegreeLabel)
                 ? FallbackDegree(step, i)
                 : steps[i].DegreeLabel;
-            var tonic = NoteSpelling.Name(root.Value + step, flat);
+            var tonic = NoteAt(root, flat, scale, root.Value + step);
             triads[i] = new Triad(
                 degree,
                 RomanOf(i, quality),
@@ -117,8 +152,8 @@ public static class Harmony
                 quality,
                 [
                     tonic,
-                    NoteSpelling.Name(root.Value + step + wrappedThird, flat),
-                    NoteSpelling.Name(root.Value + step + wrappedFifth, flat),
+                    NoteAt(root, flat, scale, root.Value + step + wrappedThird),
+                    NoteAt(root, flat, scale, root.Value + step + wrappedFifth),
                 ]);
         }
 
@@ -133,7 +168,7 @@ public static class Harmony
         if (scale.RelativePcOffset is not int offset || !template.Contains("{note}", StringComparison.Ordinal))
             return template;
 
-        var note = NoteSpelling.Name(root.Value + offset, flat);
+        var note = NoteAt(root, flat, scale, root.Value + offset);
         return template.Replace("{note}", note, StringComparison.Ordinal);
     }
 

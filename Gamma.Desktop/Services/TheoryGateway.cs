@@ -43,7 +43,14 @@ public sealed class TheoryGateway : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        gate.Dispose();
-        await Session.DisposeAsync().ConfigureAwait(false);
+        await gate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            await Session.DisposeAsync().ConfigureAwait(false);
+        }
+        finally
+        {
+            gate.Dispose();
+        }
     }
 }

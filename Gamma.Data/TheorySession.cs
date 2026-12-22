@@ -11,8 +11,11 @@ public sealed class TheorySession : IAsyncDisposable
     {
         this.context = context;
         Repository = new TheoryRepository(context);
+        Practice = new PracticeRepository(context);
         Calculator = new TheoryCalculator(Repository);
     }
+
+    public PracticeRepository Practice { get; }
 
     public ITheoryRepository Repository { get; }
 

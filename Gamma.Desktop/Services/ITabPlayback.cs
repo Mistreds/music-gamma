@@ -9,6 +9,8 @@ namespace Gamma.Desktop.Services;
 public interface ITabPlayback
 {
     event Action<int>? IndexChanged;
+    event Action<PlaybackPulse>? Pulse;
+    void ScheduleTempo(double? bpm);
 
     ValueTask PlaySessionAsync(CancellationToken cancellationToken = default);
 
@@ -28,7 +30,7 @@ public interface ITabPlayback
 
     void PreviewClick(string soundId);
 
-    void BeginSequence(IReadOnlyList<int> midiNotes, double bpm, bool loop, bool resume);
+    void BeginSequence(IReadOnlyList<int> midiNotes, double bpm, bool loop, bool resume, PlaybackOptions options = default);
 
     void SetTempo(double bpm);
 

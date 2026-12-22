@@ -37,10 +37,10 @@ public sealed record GuitarStringTemplate(string Id, string Name, int Midi);
 
 public static class Fretboard
 {
-    public const int FretCount = 15;
+    public const int FretCount = 24;
     public const string StandardTuningId = "standard";
 
-    public static IReadOnlyList<int> InlayFrets { get; } = [3, 5, 7, 9, 12, 15];
+    public static IReadOnlyList<int> InlayFrets { get; } = [3, 5, 7, 9, 12, 15, 17, 19, 21, 24];
 
     /// <summary>Pentatonic box row 0 is the low E string. Values are tab string indexes (0 = high e).</summary>
     public static IReadOnlyList<int> LowStringToTabIndex { get; } = [5, 4, 3, 2, 1, 0];
@@ -79,13 +79,21 @@ public static class RootCatalog
 
 public static class PositionCatalog
 {
-    public static IReadOnlyList<PositionEntity> All { get; } =
-    [
-        new(PositionIds.Neck, "Весь гриф", 0, null),
-        new(PositionIds.One, "Позиция 1", 1, 0),
-        new(PositionIds.Two, "Позиция 2", 2, 1),
-        new(PositionIds.Three, "Позиция 3", 3, 2),
-        new(PositionIds.Four, "Позиция 4", 4, 3),
-        new(PositionIds.Five, "Позиция 5", 5, 4),
-    ];
+    public const string Upper = "@12";
+    public static string BaseId(string id) => id.EndsWith(Upper, StringComparison.Ordinal) ? id[..^3] : id;
+    public static IReadOnlyList<PositionEntity> All { get; } = Build();
+
+    private static List<PositionEntity> Build()
+    {
+        List<PositionEntity> positions = [new(PositionIds.Neck, "Весь гриф", 0, null)];
+        for (int i = 1; i <= 5; i++)
+            positions.Add(new($"{i}", $"Позиция {i}", i, i - 1));
+        foreach (var form in "EDCAG")
+            positions.Add(new($"caged-{char.ToLowerInvariant(form)}", $"CAGED · {form}", positions.Count, null));
+        for (int i = 1; i <= 7; i++)
+            positions.Add(new($"3nps-{i}", $"3NPS · {i}", positions.Count, null));
+        foreach (var form in positions.Skip(1).ToArray())
+            positions.Add(new(form.Id + Upper, form.NameRu + " · +12", positions.Count, null));
+        return positions;
+    }
 }

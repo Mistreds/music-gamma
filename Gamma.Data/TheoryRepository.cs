@@ -129,7 +129,9 @@ public sealed partial class TheoryRepository(GammaDbContext context) : ITheoryRe
             ReadBool(values, UserSettingKeys.Loop, UserSettingDefaults.Loop),
             ReadBool(values, UserSettingKeys.Metronome, UserSettingDefaults.Metronome),
             ReadDouble(values, UserSettingKeys.MusicVolume, UserSettingDefaults.MusicVolume),
-            ParseClicks(ReadString(values, UserSettingKeys.ClickSounds, UserSettingDefaults.ClickSounds)));
+            ParseClicks(ReadString(values, UserSettingKeys.ClickSounds, UserSettingDefaults.ClickSounds)),
+            ReadString(values, "simpleNames", "false") == "true",
+            ReadString(values, "local.input", ""));
     }
 
     public async Task<IReadOnlyList<FretOverrideEntity>> GetFretOverridesAsync(
@@ -277,10 +279,10 @@ public sealed partial class TheoryRepository(GammaDbContext context) : ITheoryRe
         new(lesson.Id, lesson.Title, lesson.Body, lesson.SortOrder);
 
     private static FretOverrideEntity MapOverride(FretOverrideRow row) =>
-        new(row.Id, row.ScaleId, row.PositionId, row.RootId, row.StringIndex, row.Fret, row.FretOffset, row.IsEnabled, row.Finger, row.Accent);
+        new(row.Id, row.ScaleId, row.PositionId, row.RootId, row.StringIndex, row.Fret, row.FretOffset, row.IsEnabled, row.Finger, row.Accent, row.LegacyLimit);
 
     private static CustomTabStepEntity MapTabStep(CustomTabStepRow row) =>
-        new(row.Id, row.SequenceId, row.StepOrder, row.StringIndex, row.Fret, row.Duration);
+        new(row.Id, row.SequenceId, row.StepOrder, row.StringIndex, row.Fret, row.Duration, row.Finger);
 
     private static IReadOnlyList<int> ParseInlays(string text) =>
         text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)

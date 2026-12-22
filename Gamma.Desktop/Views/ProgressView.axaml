@@ -1,0 +1,76 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Gamma.Desktop.ViewModels"
+             x:Class="Gamma.Desktop.Views.ProgressView"
+             x:DataType="vm:ProgressViewModel" x:CompileBindings="True">
+  <Grid RowDefinitions="Auto,*" Margin="22,16" RowSpacing="12">
+    <Grid ColumnDefinitions="*,Auto">
+      <TextBlock Classes="title" Text="Прогресс"/>
+      <Button Grid.Column="1" Content="К упражнению" Command="{Binding CloseCommand}"/>
+    </Grid>
+    <ScrollViewer Grid.Row="1">
+      <StackPanel Spacing="14" Margin="0,0,14,0">
+        <Border Classes="panel">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="section" Text="{Binding Title}" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding Summary}" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding Message}" Classes="accent" TextWrapping="Wrap"/>
+            <StackPanel IsVisible="{Binding HasWeak}" Spacing="8">
+              <TextBlock Text="{Binding Recommendation}" TextWrapping="Wrap"/>
+              <Button Classes="primary" Content="Повторить переход" Command="{Binding RepeatCommand}"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+        <Border Classes="panel" IsVisible="{Binding HasChart}">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="section" Text="Последние 12 оценённых проходов"/>
+            <TextBlock Classes="muted" Text="Точность нот при выбранном темпе. Для игры в темпе также показаны ритм и лучший чистый BPM." TextWrapping="Wrap"/>
+            <Grid ColumnDefinitions="102,*,*,*" ColumnSpacing="10">
+              <TextBlock Text="Дата" Classes="muted"/>
+              <TextBlock Text="Ноты" Grid.Column="1" Classes="muted"/>
+              <TextBlock Text="Ритм" Grid.Column="2" Classes="muted" IsVisible="{Binding Timed}"/>
+              <TextBlock Text="Рекорд, BPM" Grid.Column="3" Classes="muted" IsVisible="{Binding Timed}"/>
+            </Grid>
+            <ItemsControl ItemsSource="{Binding Chart}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ChartRow">
+                  <Grid ColumnDefinitions="102,*,*,*" ColumnSpacing="10" Margin="0,4">
+                    <TextBlock Classes="muted" Text="{Binding Date}"/>
+                    <Grid Grid.Column="1" ColumnDefinitions="*,46">
+                      <ProgressBar MinWidth="0" Height="9" Maximum="100" Value="{Binding Pitch, Mode=OneWay}"/>
+                      <TextBlock Grid.Column="1" HorizontalAlignment="Right" Text="{Binding Notes}"/>
+                    </Grid>
+                    <Grid Grid.Column="2" ColumnDefinitions="*,46" IsVisible="{Binding $parent[UserControl].((vm:ProgressViewModel)DataContext).Timed}">
+                      <ProgressBar MinWidth="0" Height="9" Maximum="100" Value="{Binding Rhythm, Mode=OneWay}" Foreground="{DynamicResource ThemePlayBrush}"/>
+                      <TextBlock Grid.Column="1" HorizontalAlignment="Right" Text="{Binding Timing}"/>
+                    </Grid>
+                    <Grid Grid.Column="3" ColumnDefinitions="*,38" IsVisible="{Binding $parent[UserControl].((vm:ProgressViewModel)DataContext).Timed}">
+                      <ProgressBar MinWidth="0" Height="9" Maximum="160" Value="{Binding Best, Mode=OneWay}"/>
+                      <TextBlock Grid.Column="1" HorizontalAlignment="Right" Text="{Binding Speed}"/>
+                    </Grid>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+        <TextBlock Classes="section" Text="История занятий"/>
+        <ItemsControl ItemsSource="{Binding Rows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:HistoryRow">
+              <Border Classes="panel" Margin="0,0,0,8">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                  <StackPanel Spacing="5">
+                    <TextBlock TextWrapping="Wrap" Text="{Binding Caption}"/>
+                    <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Detail}"/>
+                  </StackPanel>
+                  <Button Grid.Column="1" Content="Открыть" VerticalAlignment="Center" Command="{Binding OpenCommand}"/>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

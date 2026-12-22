@@ -1,65 +1,46 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Gamma.Desktop.ViewModels"
+             xmlns:views="using:Gamma.Desktop.Views"
              x:Class="Gamma.Desktop.Views.FretboardView"
-             x:DataType="vm:FretboardViewModel"
-             x:CompileBindings="True">
-  <Border Classes="panel">
-    <StackPanel Spacing="10">
-      <TextBlock Classes="section" Text="Гриф · лады 0–15"/>
-      <TextBlock Classes="muted" TextWrapping="Wrap"
-                 Text="Заливка — нота позиции. Контур — нота гаммы вне бокса. Акцент — тоника."/>
-      <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-        <StackPanel Spacing="4">
-          <StackPanel Orientation="Horizontal" Spacing="4">
-            <Border Width="48"/>
-            <ItemsControl ItemsSource="{Binding FretNumbers}">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                  <StackPanel Orientation="Horizontal" Spacing="4"/>
-                </ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:FretNumberViewModel">
-                  <TextBlock Width="40" HorizontalAlignment="Center" TextAlignment="Center"
-                             Classes="muted" Classes.inlay="{Binding IsInlay}"
-                             Text="{Binding Text}"/>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </StackPanel>
-          <ItemsControl ItemsSource="{Binding Rows}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:FretStringRowViewModel">
-                <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,2,0,0">
-                  <TextBlock Width="48" VerticalAlignment="Center" Classes="muted"
-                             FontFamily="Cascadia Mono, Consolas, monospace" Text="{Binding Label}"/>
-                  <ItemsControl ItemsSource="{Binding Cells}">
-                    <ItemsControl.ItemsPanel>
-                      <ItemsPanelTemplate>
-                        <StackPanel Orientation="Horizontal" Spacing="4"/>
-                      </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="vm:FretCellViewModel">
-                        <Button Classes="fret"
-                                Classes.in-scale="{Binding IsInScale}"
-                                Classes.root-note="{Binding IsRoot}"
-                                Classes.ghost="{Binding IsGhost}"
-                                Classes.active="{Binding IsActive}"
-                                Content="{Binding Label}"
-                                ToolTip.Tip="{Binding ToolTip}"
-                                Command="{Binding ActivateCommand}"/>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                </StackPanel>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </StackPanel>
-      </ScrollViewer>
-      <TextBlock Foreground="{DynamicResource ThemePlayBrush}" TextWrapping="Wrap" Text="{Binding StatusMessage}"/>
-    </StackPanel>
+             x:DataType="vm:FretboardViewModel" x:CompileBindings="True">
+  <Border CornerRadius="11" Background="{DynamicResource ThemePanel2Brush}" Padding="8,5,12,8">
+    <Grid RowDefinitions="22,*">
+      <ItemsControl ItemsSource="{Binding FretNumbers}" Margin="28,0,0,0">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:FretNumberViewModel">
+            <TextBlock Classes="muted" Classes.inlay="{Binding IsInlay}" Text="{Binding Text}" HorizontalAlignment="Center"/>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <ItemsControl Grid.Row="1" ItemsSource="{Binding Rows}">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:FretStringRowViewModel">
+            <Grid ColumnDefinitions="28,*">
+              <TextBlock Classes="muted" Text="{Binding Label}" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+              <Border Grid.Column="1" Height="1" VerticalAlignment="Center" Background="{DynamicResource ThemeStringBrush}"/>
+              <ItemsControl Grid.Column="1" ItemsSource="{Binding Cells}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:FretCellViewModel">
+                    <Border BorderThickness="0,0,1,0" BorderBrush="{DynamicResource ThemeStringBrush}">
+                      <Button Classes="fret" IsHitTestVisible="{Binding CanActivate}" Focusable="{Binding CanActivate}" Classes.enabled="{Binding IsInScale}" Classes.ghost="{Binding IsGhost}"
+                              Classes.root="{Binding IsRoot}" Classes.active="{Binding IsActive}" ToolTip.Tip="{Binding ToolTip}"
+                              AutomationProperties.Name="{Binding ToolTip}" Command="{Binding ActivateCommand}">
+                        <Border Classes="marker">
+                          <TextBlock Text="{Binding Label}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                      </Button>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Grid>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </Grid>
   </Border>
 </UserControl>

@@ -50,7 +50,8 @@ public sealed record FretOverrideEntity(
     int? FretOffset,
     bool IsEnabled,
     int? Finger,
-    bool Accent);
+    bool Accent,
+    int? LegacyLimit = null);
 
 public sealed record CustomTabStepEntity(
     long Id,
@@ -58,7 +59,8 @@ public sealed record CustomTabStepEntity(
     int StepOrder,
     int StringIndex,
     int Fret,
-    string? Duration);
+    string? Duration,
+    int? Finger = null);
 
 public sealed record CustomTabSequenceEntity(
     long Id,
@@ -77,7 +79,9 @@ public sealed record UserSettingsEntity(
     bool Loop,
     bool Metronome,
     double MusicVolume,
-    IReadOnlyList<string> ClickSounds);
+    IReadOnlyList<string> ClickSounds,
+    bool Simplified = false,
+    string Input = "");
 
 public sealed record PositionWorkspaceData(
     ScaleEntity Scale,

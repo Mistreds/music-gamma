@@ -6,7 +6,7 @@ public static class FretOverridePlacement
 {
     public static bool TryResolve(FretOverrideEntity item, TuningEntity tuning, PitchClass root, out int fret)
     {
-        var fretCount = tuning.FretCount;
+        var fretCount = item.LegacyLimit ?? tuning.FretCount;
         if (item.Fret is int absolute && (uint)absolute <= (uint)fretCount)
         {
             fret = absolute;

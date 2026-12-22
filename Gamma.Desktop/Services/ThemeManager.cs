@@ -27,23 +27,8 @@ public static class ThemeManager
         application.RequestedThemeVariant = theme.Scheme == "light" ? ThemeVariant.Light : ThemeVariant.Dark;
     }
 
-    public static IBrush Swatch(string themeId) => themeId switch
-    {
-        "paper" => SolidColorBrush.Parse("#faf6ee"),
-        "forest" => SolidColorBrush.Parse("#8fbf8a"),
-        "stage" => SolidColorBrush.Parse("#e05aad"),
-        "ocean" => SolidColorBrush.Parse("#3db8c8"),
-        "sunburst" => SolidColorBrush.Parse("#e07030"),
-        _ => SolidColorBrush.Parse("#e0b25c"),
-    };
+    public static IBrush Swatch(string themeId) =>
+        SolidColorBrush.Parse(themeId == "paper" ? "#F6F7FB" : "#131519");
 
-    private static string NameOf(string themeId) => themeId switch
-    {
-        "paper" => "Paper",
-        "forest" => "Forest",
-        "stage" => "Stage",
-        "ocean" => "Ocean",
-        "sunburst" => "Sunburst",
-        _ => "Studio",
-    };
+    private static string NameOf(string themeId) => themeId == "paper" ? "Paper" : "Studio";
 }

@@ -16,7 +16,12 @@
     </Application.Resources>
 
     <Application.Styles>
-        <FluentTheme/>
+        <FluentTheme>
+            <FluentTheme.Palettes>
+                <ColorPaletteResources x:Key="Dark" Accent="#B6A7FF"/>
+                <ColorPaletteResources x:Key="Light" Accent="#5841BF"/>
+            </FluentTheme.Palettes>
+        </FluentTheme>
         <StyleInclude Source="avares://Gamma.Desktop/Themes/GammaStyles.axaml"/>
     </Application.Styles>
 </Application>

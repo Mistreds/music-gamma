@@ -2,6 +2,8 @@ namespace Gamma.Core.Theory;
 
 public interface ITheoryRepository
 {
+    Task SaveExerciseAsync(ExerciseEdit edit, CancellationToken cancellationToken = default);
+
     Task<ScaleEntity> GetScaleAsync(string scaleId, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<ScaleEntity>> GetScalesAsync(CancellationToken cancellationToken = default);

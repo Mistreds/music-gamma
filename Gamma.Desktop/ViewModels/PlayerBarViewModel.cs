@@ -13,9 +13,11 @@ public enum PlayerStatus
     Paused,
 }
 
-public sealed class PlayerBarViewModel : ViewModelBase, IDisposable
+public sealed partial class PlayerBarViewModel : ViewModelBase, IDisposable
 {
     private readonly ITabPlayback playback;
+    private readonly GuitarInputViewModel input;
+    public bool JoinEnds { get; set; }
     private PlaybackNote[] notes = [];
     private PlayerStatus status = PlayerStatus.Idle;
     private int currentIndex = -1;
@@ -26,14 +28,22 @@ public sealed class PlayerBarViewModel : ViewModelBase, IDisposable
     private string clickSoundsCsv = "click";
     private string playPauseText = "Играть";
     private bool isPlaying;
+    private int generation;
+    private bool hasNotes;
 
-    public PlayerBarViewModel(ITabPlayback playback)
+    public PlayerBarViewModel(ITabPlayback playback, GuitarInputViewModel input)
     {
         this.playback = playback;
+        this.input = input;
+        input.Attack += OnAttack;
+        input.Fault += OnFault;
+        playback.Pulse += OnPulse;
+        evaluation.Tick += EvaluatePending;
         playback.IndexChanged += OnIndexChanged;
         foreach (var sound in ClickSoundCatalog.All)
             ClickSounds.Add(new SelectableItem(sound.Id, sound.Name, null, ToggleClick));
         TogglePlayPauseCommand = ReactiveCommand.CreateFromTask(TogglePlayPauseAsync);
+        IndependentCommand = ReactiveCommand.Create(() => { ModeIndex = 0; });
         StopCommand = ReactiveCommand.CreateFromTask(StopAsync);
     }
 
@@ -41,12 +51,20 @@ public sealed class PlayerBarViewModel : ViewModelBase, IDisposable
 
     public ReactiveCommand<Unit, Unit> TogglePlayPauseCommand { get; }
 
+    public ReactiveCommand<Unit, Unit> IndependentCommand { get; }
+
     public ReactiveCommand<Unit, Unit> StopCommand { get; }
 
     public int CurrentIndex
     {
         get => currentIndex;
         private set => this.RaiseAndSetIfChanged(ref currentIndex, value);
+    }
+
+    public bool HasNotes
+    {
+        get => hasNotes;
+        private set => this.RaiseAndSetIfChanged(ref hasNotes, value);
     }
 
     public bool IsPlaying
@@ -67,6 +85,7 @@ public sealed class PlayerBarViewModel : ViewModelBase, IDisposable
         set
         {
             var next = Math.Clamp(Math.Round(value), 48, 160);
+            if (next != bpm) CancelTempo();
             this.RaiseAndSetIfChanged(ref bpm, next);
             playback.SetTempo(next);
             this.RaisePropertyChanged(nameof(TempoText));
@@ -78,6 +97,7 @@ public sealed class PlayerBarViewModel : ViewModelBase, IDisposable
         get => loop;
         set
         {
+            if (loop != value) CancelTempo();
             this.RaiseAndSetIfChanged(ref loop, value);
             playback.SetLoop(value);
         }
@@ -126,9 +146,28 @@ public sealed class PlayerBarViewModel : ViewModelBase, IDisposable
         this.RaisePropertyChanged(nameof(VolumeText));
     }
 
-    public void SetNotes(IReadOnlyList<PlaybackNote> value)
+    public void SetNotes(IReadOnlyList<PlaybackNote> value, bool preservePosition = false, bool versionChanged = false)
     {
+        if (preservePosition && notes.Select(n => (n.StringIndex, n.Fret, n.Midi))
+            .SequenceEqual(value.Select(n => (n.StringIndex, n.Fret, n.Midi))))
+        {
+            // Keep the paused cursor, but keep the score of the old fingering separate.
+            if (versionChanged)
+            {
+                EndPractice();
+                ClearScores?.Invoke();
+                Feedback = "";
+            }
+            notes = value.ToArray();
+            return;
+        }
+
+        generation++;
+        EndPractice();
+        ClearScores?.Invoke();
+        Feedback = "";
         notes = value.ToArray();
+        HasNotes = notes.Length != 0;
         if (status == PlayerStatus.Idle && CurrentIndex < 0)
             return;
 
@@ -141,19 +180,36 @@ public sealed class PlayerBarViewModel : ViewModelBase, IDisposable
 
     public async Task PreviewAsync(int midi)
     {
+        if (Checking && IsPlaying) return;
+        var run = generation;
         await playback.PlaySessionAsync().ConfigureAwait(false);
+        if (run != generation) return;
         playback.SetMusicVolume(MusicVolumePercent / 100d);
         playback.Pluck(midi, 0.7);
     }
 
     public void Dispose()
     {
+        generation++;
+        EndPractice();
+        input.Attack -= OnAttack;
+        input.Fault -= OnFault;
+        playback.Pulse -= OnPulse;
+        evaluation.Tick -= EvaluatePending;
         playback.IndexChanged -= OnIndexChanged;
         if (playback is IDisposable disposable)
             disposable.Dispose();
     }
 
-    private void OnIndexChanged(int index) => UiThread.Run(() => ApplyIndex(index));
+    private void OnIndexChanged(int index)
+    {
+        var run = Volatile.Read(ref generation);
+        UiThread.Run(() =>
+        {
+            if (run == generation)
+                ApplyIndex(index);
+        });
+    }
 
     private void ApplyIndex(int index)
     {
@@ -162,8 +218,8 @@ public sealed class PlayerBarViewModel : ViewModelBase, IDisposable
 
         if (index < 0)
         {
-            SetStatus(PlayerStatus.Idle);
-            CurrentIndex = -1;
+            if (Timed && awaiting.Count > 0) ending = true;
+            else Complete();
             return;
         }
 
@@ -178,8 +234,20 @@ public sealed class PlayerBarViewModel : ViewModelBase, IDisposable
             return;
         }
 
+        if (!HasNotes)
+            return;
+        var start = ++generation;
+        if (Checking)
+        {
+            Feedback = "Открываю вход…";
+            if (!await input.StartAsync(false) || start != generation) return;
+        }
         await playback.PlaySessionAsync().ConfigureAwait(false);
-        await Dispatcher.UIThread.InvokeAsync(StartFromUi);
+        await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            if (start == generation)
+                StartFromUi();
+        });
     }
 
     private void StartFromUi()
@@ -194,17 +262,26 @@ public sealed class PlayerBarViewModel : ViewModelBase, IDisposable
         if (!resume)
             CurrentIndex = -1;
         SetStatus(PlayerStatus.Playing);
-        playback.BeginSequence(notes.Select(note => note.Midi).ToArray(), Bpm, Loop, resume);
+        BeginPractice(resume);
     }
 
-    private void Pause()
+    public void Pause()
     {
+        generation++;
+        if (!IsPlaying)
+        {
+            if (Checking) input.Stop();
+            return;
+        }
+        SuspendPractice();
         playback.Pause();
         SetStatus(PlayerStatus.Paused);
     }
 
     private async Task StopAsync()
     {
+        generation++;
+        EndPractice();
         SetStatus(PlayerStatus.Idle);
         CurrentIndex = -1;
         await playback.StopSessionAsync().ConfigureAwait(false);
@@ -224,8 +301,15 @@ public sealed class PlayerBarViewModel : ViewModelBase, IDisposable
             item.IsSelected = true;
         }
 
-        playback.PreviewClick(item.Id);
         PublishClicks();
+        if (!Checking || !IsPlaying) _ = PreviewClickAsync(item.Id);
+    }
+
+    private async Task PreviewClickAsync(string id)
+    {
+        var run = generation;
+        await playback.PlaySessionAsync().ConfigureAwait(false);
+        if (run == generation) playback.PreviewClick(id);
     }
 
     private void ApplyClickSounds(IReadOnlyList<string> ids)
@@ -252,7 +336,12 @@ public sealed class PlayerBarViewModel : ViewModelBase, IDisposable
     {
         status = value;
         IsPlaying = value == PlayerStatus.Playing;
-        PlayPauseText = IsPlaying ? "Пауза" : "Играть";
+        PlayPauseText = value switch
+        {
+            PlayerStatus.Playing => "Пауза",
+            PlayerStatus.Paused => "Продолжить",
+            _ => "Играть",
+        };
         this.RaisePropertyChanged(nameof(TempoText));
         this.RaisePropertyChanged(nameof(VolumeText));
     }

@@ -23,6 +23,15 @@ public sealed class GuitarAudioEngine : IGuitarAudioEngine, IDisposable
     private CancellationTokenSource? runCts;
     private MiniAudioOutput? output;
     private double deviceOriginSeconds;
+    private int audibleIndex = -1;
+    private long audibleOrdinal = -1;
+    private int audibleLap;
+    private bool muteExample;
+    public event Action<PlaybackPulse>? Pulse;
+    public void ScheduleTempo(double? bpm)
+    {
+        lock (transportGate) scheduler.NextLapBpm = bpm;
+    }
     private int runGeneration;
     private int outputState;
     private int deviceInitStarted;
@@ -35,7 +44,7 @@ public sealed class GuitarAudioEngine : IGuitarAudioEngine, IDisposable
         get
         {
             lock (transportGate)
-                return scheduler.Index;
+                return audibleIndex;
         }
     }
 
@@ -124,7 +133,7 @@ public sealed class GuitarAudioEngine : IGuitarAudioEngine, IDisposable
             mixer.Enqueue(voice);
     }
 
-    public void BeginSequence(IReadOnlyList<int> midiNotes, double bpm, bool loop, bool resume)
+    public void BeginSequence(IReadOnlyList<int> midiNotes, double bpm, bool loop, bool resume, PlaybackOptions options = default)
     {
         ArgumentNullException.ThrowIfNull(midiNotes);
         ObjectDisposedException.ThrowIf(Volatile.Read(ref disposed) == 1, this);
@@ -133,6 +142,8 @@ public sealed class GuitarAudioEngine : IGuitarAudioEngine, IDisposable
         lock (transportGate)
         {
             CancelRunLocked();
+            if (!resume || midiNotes.Count == 0)
+                audibleIndex = -1;
             generation = Volatile.Read(ref runGeneration);
             Volatile.Write(ref sequence, midiNotes.Count == 0 ? [] : midiNotes.ToArray());
             scheduler.Bpm = bpm;
@@ -143,7 +154,19 @@ public sealed class GuitarAudioEngine : IGuitarAudioEngine, IDisposable
                 return;
             }
 
-            scheduler.Begin(Now, resume);
+            scheduler.JoinEnds = options.JoinEnds;
+            muteExample = options.MuteExample;
+            if (!resume)
+            {
+                audibleOrdinal = -1;
+                audibleLap = 0;
+            }
+            var now = Now;
+            var beat = scheduler.StepSeconds * 2;
+            int beats = resume ? 0 : options.CountInBeats;
+            for (int i = 0; i < beats; i++)
+                EnqueueClicks(now + TabScheduler.LeadInSeconds + beat * i, i == 0);
+            scheduler.Begin(now + beat * beats, resume);
             var cts = new CancellationTokenSource();
             runCts = cts;
             token = cts.Token;
@@ -185,23 +208,25 @@ public sealed class GuitarAudioEngine : IGuitarAudioEngine, IDisposable
     {
         lock (transportGate)
         {
-            scheduler.Pause();
+            scheduler.PauseAt(audibleIndex, audibleOrdinal, audibleLap);
             CancelRunLocked();
+            mixer.Clear();
         }
     }
 
     private async Task RunAsync(CancellationToken token, int generation)
     {
         var batch = new List<ScheduledHit>(8);
+        var pending = new Queue<ScheduledHit>();
         try
         {
-            if (Pump(generation, batch))
+            if (Pump(generation, batch, pending))
                 return;
 
-            using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(40));
+            using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(10));
             while (await timer.WaitForNextTickAsync(token).ConfigureAwait(false))
             {
-                if (Pump(generation, batch))
+                if (Pump(generation, batch, pending))
                     return;
             }
         }
@@ -213,43 +238,47 @@ public sealed class GuitarAudioEngine : IGuitarAudioEngine, IDisposable
         }
     }
 
-    private bool Pump(int generation, List<ScheduledHit> batch)
+    private bool Pump(int generation, List<ScheduledHit> batch, Queue<ScheduledHit> pending)
     {
-        ScheduledHit[] hits;
-        var completed = false;
         lock (transportGate)
         {
-            if (generation != Volatile.Read(ref runGeneration))
+            if (generation != runGeneration)
                 return true;
-            if (!scheduler.IsPlaying)
-                return scheduler.Completed;
 
+            var now = Now;
             batch.Clear();
-            scheduler.Collect(Now, Volatile.Read(ref sequence), batch);
-            hits = batch.Count == 0 ? [] : batch.ToArray();
-            completed = scheduler.Completed;
-        }
+            scheduler.Collect(now, sequence, batch);
+            var duration = Math.Min(scheduler.StepSeconds * 1.6d, 0.9d);
+            foreach (var hit in batch)
+            {
+                if (!muteExample)
+                    mixer.Enqueue(VoiceFactory.Guitar(hit.Midi, hit.TimeSeconds, duration, LiveMixer.SampleRate, ClockOrigin));
+                if (hit.Click)
+                    EnqueueClicks(hit.TimeSeconds, hit.Accent);
+                pending.Enqueue(hit);
+            }
 
-        if (generation != Volatile.Read(ref runGeneration))
-            return true;
+            // Audio is queued ahead of the device clock. Advance the cursor only as it plays.
+            while (pending.TryPeek(out var hit) && hit.TimeSeconds <= now)
+            {
+                pending.Dequeue();
+                audibleIndex = hit.Index;
+                audibleOrdinal = hit.Ordinal;
+                audibleLap = hit.Lap;
+                var timestamp = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency + hit.TimeSeconds - now;
+                Pulse?.Invoke(new(generation, hit.Ordinal, hit.Lap, audibleIndex,
+                    (long)Math.Round((hit.TimeSeconds - ClockOrigin) * LiveMixer.SampleRate), timestamp, hit.Bpm, OutputAvailable));
+                RaiseIndex(audibleIndex);
+                if (generation != runGeneration)
+                    return true;
+            }
 
-        double step;
-        lock (transportGate)
-            step = scheduler.StepSeconds;
-        var duration = Math.Min(step * 1.6d, 0.9d);
-        foreach (var hit in hits)
-        {
-            if (generation != Volatile.Read(ref runGeneration))
-                return true;
-            mixer.Enqueue(VoiceFactory.Guitar(hit.Midi, hit.TimeSeconds, duration, LiveMixer.SampleRate, ClockOrigin));
-            if (hit.Click)
-                EnqueueClicks(hit.TimeSeconds, hit.Accent);
-            RaiseIndex(hit.Index);
-        }
-
-        if (completed)
+            if (!scheduler.Completed || now < scheduler.NextTime)
+                return false;
+            audibleIndex = -1;
             RaiseIndex(-1);
-        return completed;
+            return true;
+        }
     }
 
     private void EnqueueClicks(double timeSeconds, bool accent)
@@ -265,10 +294,10 @@ public sealed class GuitarAudioEngine : IGuitarAudioEngine, IDisposable
         {
             CancelRunLocked();
             scheduler.Stop();
+            audibleIndex = -1;
+            if (clearVoices)
+                mixer.Clear();
         }
-
-        if (clearVoices)
-            mixer.Clear();
         if (notify)
             RaiseIndex(-1);
     }

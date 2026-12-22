@@ -1,0 +1,72 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Gamma.Desktop.ViewModels"
+             xmlns:views="using:Gamma.Desktop.Views"
+             x:Class="Gamma.Desktop.Views.SettingsView"
+             x:DataType="vm:MainWindowViewModel" x:CompileBindings="True">
+  <ScrollViewer>
+    <StackPanel Margin="24,20" Spacing="18">
+      <TextBlock Classes="title" Text="Настройки"/>
+      <Border Classes="panel" DataContext="{Binding Input}" x:DataType="vm:GuitarInputViewModel">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="section" Text="Вход для гитары"/>
+          <Grid ColumnDefinitions="*,156,Auto" ColumnSpacing="10">
+            <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Devices}" SelectedItem="{Binding Device, Mode=TwoWay}" AutomationProperties.Name="Аудиовход"/>
+            <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding Channels}" SelectedIndex="{Binding Channel, Mode=TwoWay}" AutomationProperties.Name="Канал"/>
+            <Button Grid.Column="2" Content="Найти входы" Command="{Binding RefreshCommand}"/>
+          </Grid>
+          <ProgressBar Maximum="100" Value="{Binding Level, Mode=OneWay}" Height="6"/>
+          <WrapPanel ItemSpacing="10" LineSpacing="6">
+            <Button Content="{Binding TestLabel}" Command="{Binding TestCommand}"/>
+            <Button Content="Измерить задержку" IsEnabled="{Binding IsOpen}" Command="{Binding CalibrateCommand}"/>
+            <TextBlock Classes="muted" Text="Задержка, мс" VerticalAlignment="Center"/>
+            <NumericUpDown Minimum="0" Maximum="400" Width="106" Value="{Binding Delay, Mode=TwoWay}" FormatString="0"/>
+          </WrapPanel>
+          <TextBlock TextWrapping="Wrap" Text="{Binding Message}"/>
+          <TextBlock TextWrapping="Wrap" Classes="muted" Text="Для замера включите пробу и поднесите микрофон к динамику. Прозвучит щелчок. Для линейного входа можно указать задержку вручную. Звук не записывается."/>
+        </StackPanel>
+      </Border>
+      <Border Classes="panel">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="section" Text="Оформление"/>
+          <CheckBox Content="Упрощённые названия на грифе" IsChecked="{Binding Simplified, Mode=TwoWay}"/>
+          <ItemsControl ItemsSource="{Binding Themes}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="8"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:SelectableItem">
+                <Button Classes.selected="{Binding IsSelected}" Command="{Binding SelectCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="9">
+                    <Ellipse Fill="{Binding Swatch}" Stroke="{DynamicResource ThemeStringBrush}" Width="16" Height="16"/>
+                    <TextBlock Text="{Binding Label}"/>
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+      <Border Classes="panel">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="section" Text="Звук метронома"/>
+          <TextBlock Classes="muted" Text="Выберите один или несколько звуков. При выборе прозвучит пример." TextWrapping="Wrap"/>
+          <ItemsControl ItemsSource="{Binding Player.ClickSounds}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="7" LineSpacing="7"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:SelectableItem">
+                <Button Classes.selected="{Binding IsSelected}" Content="{Binding Label}" Command="{Binding SelectCommand}"/>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+      <Border Classes="panel">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="section" Text="Экспорт данных"/>
+          <TextBlock Classes="muted" TextWrapping="Wrap" Text="Сохранённые гаммы, позиции, табулатуры и уроки будут записаны в seed.sql с заменой предыдущего экспорта."/>
+          <Button Content="Экспорт в seed.sql" Command="{Binding ExportSeedCommand}"/>
+          <TextBlock Classes="muted" Text="{Binding ExportStatus}" TextWrapping="Wrap"/>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

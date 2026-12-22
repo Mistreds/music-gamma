@@ -2,78 +2,85 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Gamma.Desktop.ViewModels"
         xmlns:views="using:Gamma.Desktop.Views"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d" d:DesignWidth="1280" d:DesignHeight="800"
-        x:Class="Gamma.Desktop.Views.MainWindow"
-        x:DataType="vm:MainWindowViewModel"
-        x:CompileBindings="True"
-        Icon="/Assets/avalonia-logo.ico"
-        Title="GAMMA"
-        Width="1280" Height="800"
-        MinWidth="960" MinHeight="640">
-
-    <Design.DataContext>
-        <vm:MainWindowViewModel/>
-    </Design.DataContext>
-
-    <Grid RowDefinitions="Auto,*,Auto">
-        <Border Grid.Row="0" Classes="bar" BorderThickness="0,0,0,1">
-            <Grid ColumnDefinitions="*,Auto,Auto">
-                <StackPanel Spacing="2" VerticalAlignment="Center">
-                    <TextBlock FontSize="18" FontWeight="Bold" Text="GAMMA"/>
-                    <TextBlock Classes="muted" Text="Ноты, лады, гаммы и пентатоника. Гриф + таб с проигрыванием."/>
-                </StackPanel>
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="0,0,12,0" VerticalAlignment="Center">
-                    <Button Classes="chip" VerticalAlignment="Center"
-                            Content="Экспорт в seed.sql"
-                            Command="{Binding ExportSeedCommand}"/>
-                    <TextBlock Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="220"
-                               Text="{Binding ExportStatus}"/>
-                </StackPanel>
-                <ItemsControl Grid.Column="2" ItemsSource="{Binding Themes}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <WrapPanel Orientation="Horizontal"/>
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:SelectableItem">
-                            <Button Classes="chip" Classes.selected="{Binding IsSelected}"
-                                    Margin="0,0,6,6"
-                                    Command="{Binding SelectCommand}">
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <Ellipse Width="12" Height="12"
-                                             Fill="{Binding Swatch}"
-                                             Stroke="{DynamicResource ThemeLineBrush}"/>
-                                    <TextBlock Text="{Binding Label}"/>
-                                </StackPanel>
-                            </Button>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </Grid>
-        </Border>
-
-        <Grid Grid.Row="1" ColumnDefinitions="300,*" MinHeight="0">
-            <Border Grid.Column="0" BorderBrush="{DynamicResource ThemeLineBrush}" BorderThickness="0,0,1,0"
-                    Background="{DynamicResource ThemePanelBrush}">
-                <views:CatalogView DataContext="{Binding Catalog}"/>
+        x:Class="Gamma.Desktop.Views.MainWindow" x:DataType="vm:MainWindowViewModel"
+        x:CompileBindings="True" Title="Gamma" Width="1280" Height="800" MinWidth="960" MinHeight="640">
+  <Grid>
+    <Grid IsEnabled="{Binding !ConfirmLeave}" ColumnDefinitions="Auto,*">
+      <Border Classes="sidebar" Background="{DynamicResource ThemePanelBrush}" BorderBrush="{DynamicResource ThemeLineBrush}"
+              BorderThickness="0,0,1,0">
+        <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto" RowSpacing="5" IsEnabled="{Binding !IsSaving}">
+          <StackPanel Orientation="Horizontal" Spacing="11" Margin="6,2,0,22">
+            <Border Width="34" Height="34" CornerRadius="9" Background="{DynamicResource ThemeAccentBrush}">
+              <PathIcon Width="23" Height="23" Foreground="{DynamicResource ThemeAccentInkBrush}"
+                        Data="M0 11H3V13H0Z M5 6H7V18H5Z M9 1H11V23H9Z M13 5H15V19H13Z M17 8H19V16H17Z M21 11H24V13H21Z"/>
             </Border>
-            <Grid Grid.Column="1" MinHeight="0">
-                <TextBlock Margin="20" Classes="muted" Text="Загрузка…" IsVisible="{Binding IsLoading}"/>
-                <TransitioningContentControl Content="{Binding Workspace}" IsVisible="{Binding HasWorkspace}">
-                    <TransitioningContentControl.PageTransition>
-                        <CrossFade Duration="0:0:0.18"/>
-                    </TransitioningContentControl.PageTransition>
-                </TransitioningContentControl>
-            </Grid>
+            <TextBlock Classes="brand" VerticalAlignment="Center" FontWeight="Bold" FontSize="18" LetterSpacing="1.8" Text="GAMMA"/>
+          </StackPanel>
+          <Button Grid.Row="1" Classes="nav" Classes.selected="{Binding IsLibrary}" ToolTip.Tip="Библиотека"
+                  AutomationProperties.Name="Библиотека" Command="{Binding NavigateCommand}" CommandParameter="library">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <PathIcon Data="M2 3H4V21H2Z M7 3H9V21H7Z M12 4L14 3.5L18 21L16 21.5Z M17 3L19 2.5L23 20L21 20.5Z"/>
+              <TextBlock Text="Библиотека" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+          <Button Grid.Row="2" Classes="nav" Classes.selected="{Binding IsTheory}" ToolTip.Tip="Теория"
+                  AutomationProperties.Name="Теория" Command="{Binding NavigateCommand}" CommandParameter="theory">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <PathIcon Data="M1 4Q6 2 12 5Q17 2 23 4V21Q17 19 12 22Q7 19 1 21Z M3 6V18Q7 17 11 19V7Q6 5 3 6Z M13 7V19Q17 17 21 18V6Q17 5 13 7Z"/>
+              <TextBlock Text="Теория" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+          <Button Grid.Row="3" Classes="nav" Classes.selected="{Binding IsPractice}" ToolTip.Tip="Тренажёр"
+                  AutomationProperties.Name="Тренажёр" Command="{Binding NavigateCommand}" CommandParameter="practice">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <PathIcon Data="M0 11H5L8 1H10L14 18L17 10H24V12H18L15 23H13L9 6L6 13H0Z"/>
+              <TextBlock Text="Тренажёр" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+          <Button Grid.Row="4" Classes="nav" Classes.selected="{Binding IsEditor}" ToolTip.Tip="Редактор"
+                  AutomationProperties.Name="Редактор" Command="{Binding NavigateCommand}" CommandParameter="editor">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <PathIcon Data="M1 23L3 16L17 2Q19 0 21 2L22 3Q24 5 22 7L8 21Z M4 20L7 19L18 8L15 5L5 16Z"/>
+              <TextBlock Text="Редактор" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+          <Button Grid.Row="6" Classes="nav" Classes.selected="{Binding IsSettings}" ToolTip.Tip="Настройки"
+                  AutomationProperties.Name="Настройки" Command="{Binding NavigateCommand}" CommandParameter="settings">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <PathIcon Data="M1 5H6V2H12V5H23V7H12V10H6V7H1Z M8 4V8H10V4Z M1 17H13V14H19V17H23V19H19V22H13V19H1Z M15 16V20H17V16Z"/>
+              <TextBlock Text="Настройки" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
         </Grid>
-
-        <StackPanel Grid.Row="2">
-            <TextBlock Margin="16,8,16,0" Foreground="{DynamicResource ThemeDangerBrush}"
-                       TextWrapping="Wrap" Text="{Binding BannerText}"/>
-            <views:PlayerBarView DataContext="{Binding Player}"/>
-        </StackPanel>
+      </Border>
+      <Grid Grid.Column="1" RowDefinitions="Auto,*">
+        <Grid IsVisible="{Binding HasBanner}" ColumnDefinitions="*,Auto" Background="{DynamicResource ThemeGlowBrush}" Margin="8">
+          <TextBlock Classes="warning" Margin="10,6" VerticalAlignment="Center" Text="{Binding BannerText}"/>
+          <Button Grid.Column="1" Classes="chip" Content="Закрыть" IsVisible="{Binding !RefreshRequired}" Command="{Binding DismissCommand}"/>
+          <Button Grid.Column="1" Content="Обновить" IsVisible="{Binding RefreshRequired}" Command="{Binding RefreshCommand}"/>
+        </Grid>
+        <Grid Grid.Row="1" IsEnabled="{Binding !RefreshRequired}">
+          <views:CatalogView IsVisible="{Binding IsLibrary}"/>
+          <views:TheoryView IsVisible="{Binding IsTheory}"/>
+          <views:PositionWorkspaceView IsVisible="{Binding IsPractice}"/>
+          <views:EditorView IsVisible="{Binding IsEditor}"/>
+          <views:SettingsView IsVisible="{Binding IsSettings}"/>
+          <ProgressBar Height="3" VerticalAlignment="Top" IsVisible="{Binding IsLoading}" IsIndeterminate="{Binding IsLoading}"/>
+        </Grid>
+      </Grid>
     </Grid>
+    <Panel KeyboardNavigation.TabNavigation="Cycle" x:Name="LeavePrompt" IsVisible="{Binding ConfirmLeave}" Background="#88060910">
+      <Border Classes="panel" Width="450" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="24">
+        <StackPanel Spacing="15">
+          <TextBlock FontSize="20" FontWeight="SemiBold" Text="Сохранить изменения?"/>
+          <TextBlock Classes="muted" TextWrapping="Wrap" Text="Если выйти без сохранения, правки в черновике пропадут."/>
+          <StackPanel Spacing="8" Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button x:Name="StayButton" Content="Остаться" Command="{Binding StayCommand}"/>
+            <Button Content="Не сохранять" Command="{Binding CancelCommand}"/>
+            <Button Classes="primary" Content="Сохранить" Command="{Binding SaveCommand}"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Panel>
+  </Grid>
 </Window>

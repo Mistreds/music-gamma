@@ -55,7 +55,7 @@ public static class GammaDatabase
         try
         {
             await context.Database.EnsureCreatedAsync(cancellationToken).ConfigureAwait(false);
-            await EnsureCustomTabKeyIndexAsync(context, cancellationToken).ConfigureAwait(false);
+            await CatalogUpgrade.ApplyAsync(context, cancellationToken).ConfigureAwait(false);
             await Seeding.DatabaseSeeder.SeedIfEmptyAsync(context, cancellationToken).ConfigureAwait(false);
             return context;
         }
@@ -95,7 +95,7 @@ public static class GammaDatabase
     /// SQLite unique indexes treat NULL as distinct, so the tab key is the expression IFNULL(RootId, '').
     /// Fluent API cannot declare that expression index.
     /// </summary>
-    private static Task EnsureCustomTabKeyIndexAsync(GammaDbContext context, CancellationToken cancellationToken) =>
+    internal static Task EnsureCustomTabKeyIndexAsync(GammaDbContext context, CancellationToken cancellationToken) =>
         context.Database.ExecuteSqlRawAsync(
             """
             CREATE UNIQUE INDEX IF NOT EXISTS UX_CustomTabSequences_Key

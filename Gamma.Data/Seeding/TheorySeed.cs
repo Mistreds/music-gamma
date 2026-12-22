@@ -169,14 +169,14 @@ internal static class TheorySeed
             "Минорная пентатоника плюс blue note b5/#4. Шесть звуков, не пять.",
             "Блюз, рок, джаз поверх I7–IV7–V7. b5 — проходящая, не точка опоры.",
             "Wikipedia · Blues scale; Open Music Theory",
-            RelativeMajorPent, 3),
+            "Родственная мажорная блюзовая гамма — {note}.", 3),
         Scale(
             "blues-major", "scale", "Блюзовая мажорная", "Major blues",
             [0, 2, 3, 4, 7, 9], ["1", "2", "b3", "3", "5", "6"],
             "Мажорная пентатоника плюс b3 между 2 и 3.",
             "Мажорный блюз и кантри-рок: «синяя» терция гнётся к большой.",
             "Wikipedia · Blues scale (Greenblatt)",
-            RelativeMinorPent, -3),
+            "Родственная минорная блюзовая гамма — {note}.", -3),
         Scale(
             "ionian", "mode", "Ионийский (мажор)", "Ionian (major)",
             [0, 2, 4, 5, 7, 9, 11], ["1", "2", "3", "4", "5", "6", "7"],

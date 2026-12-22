@@ -16,6 +16,7 @@ TestResults/
 # Local SQLite data and journals. Data/seed.sql stays in source control.
 gamma.db
 gamma.db-*
+gamma.db.*.bak
 
 # Local environment and credentials
 .env

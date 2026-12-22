@@ -3,21 +3,109 @@
              xmlns:vm="using:Gamma.Desktop.ViewModels"
              xmlns:views="using:Gamma.Desktop.Views"
              x:Class="Gamma.Desktop.Views.PositionWorkspaceView"
-             x:DataType="vm:PositionWorkspaceViewModel"
-             x:CompileBindings="True">
-  <ScrollViewer>
-    <StackPanel Margin="16,16,20,24" Spacing="16">
-      <StackPanel Spacing="6">
-        <CheckBox Content="Режим правки (БД)" IsChecked="{Binding IsEditMode, Mode=TwoWay}"/>
-        <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding IsEditMode}"
-                   Text="Клик по ладу включает или выключает ноту позиции и сразу пишет её в базу. Ноты гаммы и ступени меняются в карточке сверху. Таб, тексты и уроки сохраняются своими кнопками."/>
-      </StackPanel>
-      <views:KnowledgeView DataContext="{Binding Knowledge}"/>
-      <views:FretboardView DataContext="{Binding Fretboard}"/>
-      <views:TabStaffView DataContext="{Binding Tab}"/>
-      <views:NoteAtlasView DataContext="{Binding Atlas}"/>
-      <views:TheoryView DataContext="{Binding Theory}"/>
-      <TextBlock Foreground="{DynamicResource ThemePlayBrush}" TextWrapping="Wrap" Text="{Binding StatusMessage}"/>
-    </StackPanel>
-  </ScrollViewer>
+             x:DataType="vm:MainWindowViewModel" x:CompileBindings="True">
+  <Grid RowDefinitions="*,Auto">
+    <Grid IsVisible="{Binding !Progress.Visible}" Classes="exercise" RowDefinitions="Auto,Auto,1.58*,Auto,Auto,*,Auto">
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+        <Border Classes="badge">
+          <TextBlock Classes="accent" FontSize="24" Text="{Binding Workspace.Tonic}" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+        </Border>
+        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+          <TextBlock Classes="kicker" Text="ТРЕНАЖЁР" LetterSpacing="1.5"/>
+          <TextBlock Classes="title" TextTrimming="CharacterEllipsis" Text="{Binding Workspace.Name}"/>
+        </StackPanel>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+          <ComboBox ItemsSource="{Binding Player.Modes}" SelectedIndex="{Binding Player.ModeIndex, Mode=TwoWay}" Width="168" AutomationProperties.Name="Режим занятия"/>
+          <TextBlock Foreground="{DynamicResource ThemePlayBrush}" FontWeight="Bold" FontSize="27" Text="{Binding Workspace.CurrentName}"/>
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Classes="muted" Text="{Binding Workspace.Location}"/>
+            <TextBlock Classes="accent" FontSize="11" Text="{Binding Workspace.Movement}"/>
+          </StackPanel>
+        </StackPanel>
+      </Grid>
+      <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6" IsEnabled="{Binding !IsLoading}">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <ComboBox Width="72" AutomationProperties.Name="Тоника" ItemsSource="{Binding Catalog.RootNames}"
+                    SelectedItem="{Binding RootId, Mode=TwoWay}"/>
+          <ComboBox Width="106" AutomationProperties.Name="Система" ItemsSource="{Binding Systems}"
+                    IsVisible="{Binding CanChangeSystem}" SelectedIndex="{Binding SystemIndex, Mode=TwoWay}"/>
+          <ComboBox Width="130" AutomationProperties.Name="Позиция" ItemsSource="{Binding FormNames}"
+                    SelectedIndex="{Binding PositionIndex, Mode=TwoWay}"/>
+          <ComboBox Width="153" AutomationProperties.Name="Направление" ItemsSource="{Binding Directions}"
+                    IsEnabled="{Binding !Workspace.Tab.IsCustom}" SelectedIndex="{Binding DirectionIndex, Mode=TwoWay}"/>
+          <Button Classes="chip" Content="Гриф ▾" AutomationProperties.Name="Параметры упражнения">
+            <Button.Flyout>
+              <Flyout>
+                <StackPanel Spacing="8">
+                  <CheckBox Content="На октаву выше (+12)" IsEnabled="{Binding CanTranspose}" IsChecked="{Binding Upper, Mode=TwoWay}"/>
+                  <CheckBox Content="Приблизить позицию" IsChecked="{Binding Zoom, Mode=TwoWay}"/>
+                  <CheckBox Content="Упрощённые названия на грифе" IsChecked="{Binding Simplified, Mode=TwoWay}"/>
+                  <Button Content="К теории упражнения" Command="{Binding ExplainCommand}"/>
+                </StackPanel>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+        </StackPanel>
+        <Border Classes="segment" Grid.Column="2">
+          <StackPanel Orientation="Horizontal" Spacing="2">
+            <Button Classes="chip" Classes.selected="{Binding NotesMode}" Content="Ноты" Command="{Binding LabelCommand}" CommandParameter="notes"/>
+            <Button Classes="chip" Classes.selected="{Binding Degrees}" Content="Ступени" Command="{Binding LabelCommand}" CommandParameter="degrees"/>
+            <Button Classes="chip" Classes.selected="{Binding Fingers}" Content="Пальцы" Command="{Binding LabelCommand}" CommandParameter="fingers"/>
+          </StackPanel>
+        </Border>
+      </Grid>
+      <views:FretboardView Grid.Row="2" DataContext="{Binding Workspace.Fretboard}"/>
+      <Grid Grid.Row="3" ColumnDefinitions="*,Auto">
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+          <Button Classes="chip" Content="Назад" IsVisible="{Binding CanReturn}" Command="{Binding ReturnCommand}" ToolTip.Tip="Вернуть упражнение и темп"/>
+          <Button Classes="chip" Content="{Binding Player.TempoNotice}" IsVisible="{Binding Player.Timed}">
+            <Button.Flyout>
+              <Flyout>
+                <StackPanel Spacing="8">
+                  <CheckBox Content="+5 BPM за 3 чистых повтора" IsChecked="{Binding Player.AutoTempo, Mode=TwoWay}"/>
+                  <TextBlock Classes="muted" Text="Цель, BPM"/>
+                  <NumericUpDown Minimum="48" Maximum="160" Value="{Binding Player.TargetBpm, Mode=TwoWay}" FormatString="0"/>
+                </StackPanel>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+          <Button Classes="chip" Content="Прогресс" Command="{Binding ProgressCommand}"/>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+        <Ellipse Width="10" Height="10" Fill="{DynamicResource ThemeAccentBrush}"/>
+        <TextBlock Classes="muted" Text="Тоника"/>
+        <Ellipse Margin="12,0,0,0" Width="11" Height="11" Fill="{DynamicResource ThemePlayBrush}"/>
+        <TextBlock Classes="muted" Text="Текущая нота"/>
+        <Ellipse Margin="12,0,0,0" Width="11" Height="11" Fill="{DynamicResource ThemeSpotBrush}" StrokeThickness="1" Stroke="{DynamicResource ThemeStringBrush}"/>
+        <TextBlock Classes="muted" Text="В позиции"/>
+        <Ellipse Margin="12,0,0,0" Width="11" Height="11" StrokeThickness="1" Stroke="{DynamicResource ThemeStringBrush}"/>
+        <TextBlock Classes="muted" Text="Вне позиции"/>
+        <TextBlock Classes="accent" Text="+12" IsVisible="{Binding Upper}"/>
+        </StackPanel>
+      </Grid>
+      <Grid Grid.Row="4" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <TextBlock Classes="section" Text="Табулатура" VerticalAlignment="Center"/>
+          <TextBlock Classes="muted" Text="{Binding Workspace.Tab.SourceLabel}" VerticalAlignment="Center"/>
+          <ComboBox ItemsSource="{Binding Workspace.Tab.RangeNames}" IsVisible="{Binding !Workspace.Tab.IsCustom}" Width="160"
+                    SelectedIndex="{Binding Workspace.Tab.RangeIndex, Mode=TwoWay}" AutomationProperties.Name="Границы упражнения"/>
+          <Button Classes="chip" Classes.selected="{Binding Workspace.Tab.Selecting}" Content="{Binding Workspace.Tab.FragmentLabel}"
+                  IsEnabled="{Binding Workspace.Tab.HasSteps}" Command="{Binding FragmentCommand}"/>
+        </StackPanel>
+        <TextBlock Grid.Column="1" Classes="warning" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                   Text="{Binding Workspace.Tab.Warning}" ToolTip.Tip="{Binding Workspace.Tab.Warning}"/>
+        <TextBlock Grid.Column="2" Classes="muted" VerticalAlignment="Center" Text="{Binding Workspace.Tab.Progress}"/>
+      </Grid>
+      <views:TabStaffView Grid.Row="5" DataContext="{Binding Workspace.Tab}"/>
+      <Grid Grid.Row="6" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+        <TextBlock Classes="accent" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding Player.Feedback}" ToolTip.Tip="{Binding Player.Feedback}"/>
+        <Button Grid.Column="2" Classes="chip" Content="Играть самостоятельно" IsVisible="{Binding Player.NeedsInput}" Command="{Binding Player.IndependentCommand}"/>
+        <Button Grid.Column="1" Classes="chip" Content="Проверить вход" IsVisible="{Binding Player.Checking}" Command="{Binding NavigateCommand}" CommandParameter="settings"/>
+      </Grid>
+    </Grid>
+    <views:ProgressView Grid.RowSpan="2" IsVisible="{Binding Visible}" DataContext="{Binding Progress}"/>
+    <Panel Grid.Row="1" IsVisible="{Binding !Progress.Visible}" IsEnabled="{Binding !IsLoading}">
+      <views:PlayerBarView IsEnabled="{Binding !$parent[Panel].((vm:MainWindowViewModel)DataContext).Workspace.Tab.Selecting}" DataContext="{Binding Player}"/>
+    </Panel>
+  </Grid>
 </UserControl>

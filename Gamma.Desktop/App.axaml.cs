@@ -22,13 +22,13 @@ public partial class App : Application
         {
             var window = new MainWindow();
             desktop.MainWindow = window;
-            _ = StartAsync(window, desktop);
+            _ = StartAsync(window);
         }
 
         base.OnFrameworkInitializationCompleted();
     }
 
-    private static async Task StartAsync(MainWindow window, IClassicDesktopStyleApplicationLifetime desktop)
+    private static async Task StartAsync(MainWindow window)
     {
         try
         {
@@ -36,10 +36,10 @@ public partial class App : Application
             var session = await TheorySession.OpenAsync(GammaDatabase.FileConnectionString(path)).ConfigureAwait(true);
             var gateway = new TheoryGateway(session);
             var viewModel = new MainWindowViewModel(gateway, new GuitarPlaybackAdapter(new GuitarAudioEngine()));
+            window.Closed += async (_, _) => await viewModel.DisposeAsync();
             window.DataContext = viewModel;
             if (Current is not null)
                 await viewModel.InitializeAsync(Current).ConfigureAwait(true);
-            desktop.ShutdownRequested += (_, _) => _ = viewModel.DisposeAsync();
         }
         catch (Exception ex)
         {

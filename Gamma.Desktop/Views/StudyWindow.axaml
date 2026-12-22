@@ -1,0 +1,23 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Gamma.Desktop.ViewModels"
+        x:Class="Gamma.Desktop.Views.StudyWindow" x:DataType="vm:MainWindowViewModel"
+        x:CompileBindings="True" Title="Gamma · Разбор" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" Width="460" Height="400" MinWidth="420" MinHeight="370">
+  <Grid Margin="24,18" RowDefinitions="Auto,*,Auto,Auto,Auto" RowSpacing="12">
+    <Grid ColumnDefinitions="*,Auto">
+      <TextBlock Classes="kicker" Text="СЫГРАЙТЕ НОТУ" LetterSpacing="1.5"/>
+      <TextBlock Grid.Column="1" Classes="accent" Text="{Binding Workspace.Tab.Progress}"/>
+    </Grid>
+    <Viewbox Grid.Row="1">
+      <TextBlock x:Name="Pitch" FontSize="120" FontWeight="Bold"
+                 Foreground="{DynamicResource ThemePlayBrush}" Text="{Binding Workspace.CurrentName}"/>
+    </Viewbox>
+    <Border Grid.Row="2" Classes="panel" Padding="12">
+      <TextBlock FontSize="21" FontWeight="SemiBold" TextAlignment="Center" Text="{Binding Workspace.StudyLocation}"/>
+    </Border>
+    <TextBlock Grid.Row="3" MinHeight="44" TextAlignment="Center" TextWrapping="Wrap"
+               FontSize="16" Text="{Binding Player.Feedback}"/>
+    <Button Grid.Row="4" HorizontalAlignment="Center" Content="Пауза" Command="{Binding Player.TogglePlayPauseCommand}"/>
+  </Grid>
+</Window>
