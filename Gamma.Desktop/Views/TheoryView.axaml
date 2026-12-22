@@ -6,15 +6,16 @@
              x:Class="Gamma.Desktop.Views.TheoryView"
              x:DataType="vm:MainWindowViewModel" x:CompileBindings="True">
   <Grid Margin="24,18" RowDefinitions="Auto,*" RowSpacing="14">
-    <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="12">
+    <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="12">
       <StackPanel>
         <TextBlock Classes="kicker" Text="ТЕОРИЯ" LetterSpacing="1.5"/>
         <TextBlock Classes="title" Text="{Binding Catalog.Card.Title}"/>
       </StackPanel>
       <ComboBox Grid.Column="1" Width="78" VerticalAlignment="Center" AutomationProperties.Name="Тоника в теории"
                 ItemsSource="{Binding Catalog.RootNames}" SelectedItem="{Binding Catalog.RootId, Mode=TwoWay}"/>
-      <Button Grid.Column="2" Content="К гаммам" VerticalAlignment="Center" Command="{Binding NavigateCommand}" CommandParameter="library"/>
-      <Button Grid.Column="3" Classes="primary" Content="Тренироваться" VerticalAlignment="Center" Command="{Binding TrainCommand}"/>
+      <Button Grid.Column="2" Content="Теория аккордов" VerticalAlignment="Center" Command="{Binding ChordGuideCommand}"/>
+      <Button Grid.Column="3" Content="К гаммам" VerticalAlignment="Center" Command="{Binding NavigateCommand}" CommandParameter="library"/>
+      <Button Grid.Column="4" Classes="primary" Content="Тренироваться" VerticalAlignment="Center" Command="{Binding TrainCommand}"/>
     </Grid>
     <ScrollViewer Grid.Row="1">
       <StackPanel Spacing="15" Margin="0,0,12,8">

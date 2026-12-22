@@ -74,7 +74,33 @@ public partial class MainWindow : Window
             e.Handled = true;
             return;
         }
-        if (e.Key != Key.Space || e.KeyModifiers != KeyModifiers.None || !model.IsPractice || model.Progress.Visible || model.Workspace?.Tab.Selecting == true ||
+        if (model.IsChords && model.Chords.InTheory)
+        {
+            if (e.Key == Key.Escape)
+            {
+                model.Chords.CloseTheory();
+                e.Handled = true;
+            }
+            return;
+        }
+        if (model.IsChords && model.Chords.Inspecting && !model.ConfirmLeave && e.Key == Key.Escape)
+        {
+            model.Chords.CloseInspection();
+            e.Handled = true;
+            return;
+        }
+        if (model.IsChords && !model.ConfirmLeave && e.KeyModifiers == KeyModifiers.None &&
+            e.Key is Key.Right or Key.Space)
+        {
+            if (FocusManager?.GetFocusedElement() is Control focused && focused.GetSelfAndVisualAncestors()
+                .Any(c => c is TextBox or NumericUpDown or ComboBox or Slider or CheckBox)) return;
+            if (e.Key == Key.Space && model.Chords.Timed) model.Chords.ToggleTimer();
+            else model.Chords.Advance();
+            e.Handled = true;
+            return;
+        }
+        if (e.Key != Key.Space || e.KeyModifiers != KeyModifiers.None || (!model.IsPractice && !model.IsRhythm) ||
+            model.Progress.Visible || (model.IsPractice && model.Workspace?.Tab.Selecting == true) ||
             model.IsLoading || model.ConfirmLeave)
             return;
 
@@ -83,6 +109,7 @@ public partial class MainWindow : Window
             return;
 
         e.Handled = true;
-        model.Player.TogglePlayPause();
+        if (model.IsRhythm) _ = model.Rhythm.ToggleAsync();
+        else model.Player.TogglePlayPause();
     }
 }

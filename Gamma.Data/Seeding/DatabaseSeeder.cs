@@ -14,11 +14,19 @@ public static class DatabaseSeeder
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         if (await context.Scales.AnyAsync(cancellationToken).ConfigureAwait(false))
         {
-            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-            return;
+            // Install only missing chord lessons. Existing titles, text and ordering belong to the user.
+            var ids = await context.Lessons.Select(l => l.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+            int first = TheorySeed.Lessons.Length - TheorySeed.ChordLessons.Length;
+            var missing = TheorySeed.ChordLessons.Select((lesson, i) => CreateLesson(lesson, first + i))
+                .Where(row => !ids.Contains(row.Id)).ToArray();
+            if (missing.Length == 0)
+            {
+                await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+                return;
+            }
+            context.Lessons.AddRange(missing);
         }
-
-        AddSeed(context);
+        else AddSeed(context);
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         context.ChangeTracker.Clear();
@@ -122,13 +130,7 @@ public static class DatabaseSeeder
             }
         }
 
-        context.Lessons.AddRange(TheorySeed.Lessons.Select((lesson, index) => new LessonRow
-        {
-            Id = lesson.Id,
-            Title = lesson.Title,
-            Body = lesson.Body,
-            SortOrder = index,
-        }));
+        context.Lessons.AddRange(TheorySeed.Lessons.Select(CreateLesson));
 
         context.IntervalNames.AddRange(TheorySeed.IntervalNames.Select((name, offset) => new IntervalNameRow
         {
@@ -143,6 +145,9 @@ public static class DatabaseSeeder
         AddSetting(context, UserSettingKeys.MusicVolume, UserSettingDefaults.MusicVolume.ToString(CultureInfo.InvariantCulture));
         AddSetting(context, UserSettingKeys.ClickSounds, UserSettingDefaults.ClickSounds);
     }
+
+    private static LessonRow CreateLesson(LessonSeed lesson, int index) =>
+        new() { Id = lesson.Id, Title = lesson.Title, Body = lesson.Body, SortOrder = index };
 
     private static void AddSetting(GammaDbContext context, string key, string value) =>
         context.UserSettings.Add(new UserSettingRow { Key = key, Value = value });

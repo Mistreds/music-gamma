@@ -1,3 +1,4 @@
+using Gamma.Core.Theory;
 using Gamma.Core.Training;
 using Gamma.Data;
 
@@ -50,9 +51,11 @@ public sealed class ProgressTests
             {
                 await session.Practice.AppendAsync(entry);
                 await session.Repository.UpdateUserSettingAsync("local.input", "private-line");
+                await session.Repository.UpdateUserSettingAsync(UserSettingKeys.Chords, "private-chords");
             }
             await using var opened = await TheorySession.OpenAsync(cs);
             var saved = Assert.Single(await opened.Practice.ReadAsync());
+            Assert.Equal("private-chords", (await opened.Repository.GetUserSettingsAsync()).Chords);
             Assert.Equal(entry.Exercise, saved.Exercise);
             Assert.Equal(entry.Result.Steps, saved.Result.Steps);
             var file = Path.Combine(dir.FullName, "export.sql");

@@ -81,7 +81,10 @@ public sealed record UserSettingsEntity(
     double MusicVolume,
     IReadOnlyList<string> ClickSounds,
     bool Simplified = false,
-    string Input = "");
+    string Input = "",
+    bool MetronomeEighths = false,
+    int PauseBars = 0,
+    string Chords = "");
 
 public sealed record PositionWorkspaceData(
     ScaleEntity Scale,

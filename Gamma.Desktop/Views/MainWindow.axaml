@@ -8,7 +8,7 @@
     <Grid IsEnabled="{Binding !ConfirmLeave}" ColumnDefinitions="Auto,*">
       <Border Classes="sidebar" Background="{DynamicResource ThemePanelBrush}" BorderBrush="{DynamicResource ThemeLineBrush}"
               BorderThickness="0,0,1,0">
-        <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto" RowSpacing="5" IsEnabled="{Binding !IsSaving}">
+        <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,*,Auto" RowSpacing="5" IsEnabled="{Binding !IsSaving}">
           <StackPanel Orientation="Horizontal" Spacing="11" Margin="6,2,0,22">
             <Border Width="34" Height="34" CornerRadius="9" Background="{DynamicResource ThemeAccentBrush}">
               <PathIcon Width="23" Height="23" Foreground="{DynamicResource ThemeAccentInkBrush}"
@@ -37,14 +37,28 @@
               <TextBlock Text="Тренажёр" VerticalAlignment="Center"/>
             </StackPanel>
           </Button>
-          <Button Grid.Row="4" Classes="nav" Classes.selected="{Binding IsEditor}" ToolTip.Tip="Редактор"
+          <Button Grid.Row="4" Classes="nav" Classes.selected="{Binding IsRhythm}" ToolTip.Tip="Ритмика"
+                  AutomationProperties.Name="Ритмика" Command="{Binding NavigateCommand}" CommandParameter="rhythm">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <PathIcon Data="M6 4L21 1V16A4 3 0 1 1 19 13.4V6L8 8.2V19A4 3 0 1 1 6 16.4Z"/>
+              <TextBlock Text="Ритмика" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+          <Button Grid.Row="5" Classes="nav" Classes.selected="{Binding IsChords}" ToolTip.Tip="Аккорды"
+                  AutomationProperties.Name="Аккорды" Command="{Binding NavigateCommand}" CommandParameter="chords">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <PathIcon Data="F1 M3 2H5V22H3Z M11 2H13V22H11Z M19 2H21V22H19Z M3 3H21V5H3Z M3 11H21V12H3Z M3 19H21V20H3Z M1 15A3 3 0 1 1 7 15A3 3 0 1 1 1 15Z M9 8A3 3 0 1 1 15 8A3 3 0 1 1 9 8Z M17 15A3 3 0 1 1 23 15A3 3 0 1 1 17 15Z"/>
+              <TextBlock Text="Аккорды" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+          <Button Grid.Row="6" Classes="nav" Classes.selected="{Binding IsEditor}" ToolTip.Tip="Редактор"
                   AutomationProperties.Name="Редактор" Command="{Binding NavigateCommand}" CommandParameter="editor">
             <StackPanel Orientation="Horizontal" Spacing="12">
               <PathIcon Data="M1 23L3 16L17 2Q19 0 21 2L22 3Q24 5 22 7L8 21Z M4 20L7 19L18 8L15 5L5 16Z"/>
               <TextBlock Text="Редактор" VerticalAlignment="Center"/>
             </StackPanel>
           </Button>
-          <Button Grid.Row="6" Classes="nav" Classes.selected="{Binding IsSettings}" ToolTip.Tip="Настройки"
+          <Button Grid.Row="8" Classes="nav" Classes.selected="{Binding IsSettings}" ToolTip.Tip="Настройки"
                   AutomationProperties.Name="Настройки" Command="{Binding NavigateCommand}" CommandParameter="settings">
             <StackPanel Orientation="Horizontal" Spacing="12">
               <PathIcon Data="M1 5H6V2H12V5H23V7H12V10H6V7H1Z M8 4V8H10V4Z M1 17H13V14H19V17H23V19H19V22H13V19H1Z M15 16V20H17V16Z"/>
@@ -63,6 +77,13 @@
           <views:CatalogView IsVisible="{Binding IsLibrary}"/>
           <views:TheoryView IsVisible="{Binding IsTheory}"/>
           <views:PositionWorkspaceView IsVisible="{Binding IsPractice}"/>
+          <Panel IsVisible="{Binding IsRhythm}">
+            <views:RhythmView DataContext="{Binding Rhythm}"/>
+          </Panel>
+          <Panel IsVisible="{Binding IsChords}">
+            <views:ChordTrainerView DataContext="{Binding Chords}" IsVisible="{Binding !InTheory}" x:DataType="vm:ChordTrainerViewModel"/>
+            <views:ChordTheoryView DataContext="{Binding Chords}" IsVisible="{Binding InTheory}" x:DataType="vm:ChordTrainerViewModel"/>
+          </Panel>
           <views:EditorView IsVisible="{Binding IsEditor}"/>
           <views:SettingsView IsVisible="{Binding IsSettings}"/>
           <ProgressBar Height="3" VerticalAlignment="Top" IsVisible="{Binding IsLoading}" IsIndeterminate="{Binding IsLoading}"/>

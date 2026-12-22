@@ -10,7 +10,7 @@ namespace Gamma.Audio;
 /// Cross-platform guitar and metronome engine. SoundFlow's MiniAudio backend plays PCM on Windows and Linux.
 /// One scheduler owns tab timing so the UI does not also pluck the same notes.
 /// </summary>
-public sealed class GuitarAudioEngine : IGuitarAudioEngine, IDisposable
+public sealed partial class GuitarAudioEngine : IGuitarAudioEngine, IDisposable
 {
     private readonly LiveMixer mixer = new();
     private readonly TabScheduler scheduler = new();
@@ -26,6 +26,7 @@ public sealed class GuitarAudioEngine : IGuitarAudioEngine, IDisposable
     private int audibleIndex = -1;
     private long audibleOrdinal = -1;
     private int audibleLap;
+    private int audibleRestStep;
     private bool muteExample;
     public event Action<PlaybackPulse>? Pulse;
     public void ScheduleTempo(double? bpm)
@@ -44,7 +45,7 @@ public sealed class GuitarAudioEngine : IGuitarAudioEngine, IDisposable
         get
         {
             lock (transportGate)
-                return audibleIndex;
+                return audibleRestStep > 0 ? -1 : audibleIndex;
         }
     }
 
@@ -81,10 +82,13 @@ public sealed class GuitarAudioEngine : IGuitarAudioEngine, IDisposable
 
     public void SetClickVolume(double volume) => mixer.ClickVolume = volume;
 
-    public void SetMetronome(bool enabled)
+    public void SetMetronome(bool enabled, bool eighths = false)
     {
         lock (transportGate)
+        {
             scheduler.Metronome = enabled;
+            scheduler.MetronomeEighths = eighths;
+        }
     }
 
     public void SetClickSounds(IReadOnlyList<string> soundIds)
@@ -154,12 +158,11 @@ public sealed class GuitarAudioEngine : IGuitarAudioEngine, IDisposable
                 return;
             }
 
-            scheduler.JoinEnds = options.JoinEnds;
             muteExample = options.MuteExample;
             if (!resume)
             {
                 audibleOrdinal = -1;
-                audibleLap = 0;
+                audibleLap = audibleRestStep = 0;
             }
             var now = Now;
             var beat = scheduler.StepSeconds * 2;
@@ -181,10 +184,13 @@ public sealed class GuitarAudioEngine : IGuitarAudioEngine, IDisposable
             scheduler.Bpm = bpm;
     }
 
-    public void SetLoop(bool loop)
+    public void SetLoop(bool loop, int pauseBars = 0)
     {
         lock (transportGate)
+        {
             scheduler.Loop = loop;
+            scheduler.PauseBars = pauseBars;
+        }
     }
 
     public void Dispose()
@@ -208,7 +214,7 @@ public sealed class GuitarAudioEngine : IGuitarAudioEngine, IDisposable
     {
         lock (transportGate)
         {
-            scheduler.PauseAt(audibleIndex, audibleOrdinal, audibleLap);
+            scheduler.PauseAt(audibleIndex, audibleOrdinal, audibleLap, audibleRestStep);
             CancelRunLocked();
             mixer.Clear();
         }
@@ -251,7 +257,7 @@ public sealed class GuitarAudioEngine : IGuitarAudioEngine, IDisposable
             var duration = Math.Min(scheduler.StepSeconds * 1.6d, 0.9d);
             foreach (var hit in batch)
             {
-                if (!muteExample)
+                if (!muteExample && !hit.IsRest)
                     mixer.Enqueue(VoiceFactory.Guitar(hit.Midi, hit.TimeSeconds, duration, LiveMixer.SampleRate, ClockOrigin));
                 if (hit.Click)
                     EnqueueClicks(hit.TimeSeconds, hit.Accent);
@@ -265,10 +271,11 @@ public sealed class GuitarAudioEngine : IGuitarAudioEngine, IDisposable
                 audibleIndex = hit.Index;
                 audibleOrdinal = hit.Ordinal;
                 audibleLap = hit.Lap;
+                audibleRestStep = hit.RestStep;
                 var timestamp = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency + hit.TimeSeconds - now;
-                Pulse?.Invoke(new(generation, hit.Ordinal, hit.Lap, audibleIndex,
+                Pulse?.Invoke(new(generation, hit.Ordinal, hit.Lap, hit.IsRest ? -1 : audibleIndex,
                     (long)Math.Round((hit.TimeSeconds - ClockOrigin) * LiveMixer.SampleRate), timestamp, hit.Bpm, OutputAvailable));
-                RaiseIndex(audibleIndex);
+                if (!hit.IsRest) RaiseIndex(audibleIndex);
                 if (generation != runGeneration)
                     return true;
             }

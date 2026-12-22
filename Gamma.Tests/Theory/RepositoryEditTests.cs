@@ -116,12 +116,18 @@ public sealed class RepositoryEditTests
         Assert.Equal(80, settings.Bpm);
         Assert.True(settings.Loop);
         Assert.False(settings.Metronome);
+        Assert.False(settings.MetronomeEighths);
+        Assert.Equal(0, settings.PauseBars);
+        Assert.Empty(settings.Chords);
         Assert.Equal(0.8, settings.MusicVolume);
         Assert.Equal(["click"], settings.ClickSounds);
 
         await session.Repository.UpdateLessonAsync("intervals", "Интервалы (правка)", "Полутон — один лад. Правка.");
         await session.Repository.UpdateUserSettingAsync(UserSettingKeys.Theme, "ocean");
         await session.Repository.UpdateUserSettingAsync(UserSettingKeys.Bpm, "96");
+        await session.Repository.UpdateUserSettingAsync(UserSettingKeys.MetronomeEighths, "true");
+        await session.Repository.UpdateUserSettingAsync(UserSettingKeys.PauseBars, "2");
+        await session.Repository.UpdateUserSettingAsync(UserSettingKeys.Chords, """{"Symbols":["Am","F"]}""");
 
         var lesson = await session.Repository.GetLessonAsync("intervals");
         var updated = await session.Repository.GetUserSettingsAsync();
@@ -129,5 +135,8 @@ public sealed class RepositoryEditTests
         Assert.Equal("Полутон — один лад. Правка.", lesson.Body);
         Assert.Equal("ocean", updated.ThemeId);
         Assert.Equal(96, updated.Bpm);
+        Assert.True(updated.MetronomeEighths);
+        Assert.Equal(2, updated.PauseBars);
+        Assert.Equal("""{"Symbols":["Am","F"]}""", updated.Chords);
     }
 }

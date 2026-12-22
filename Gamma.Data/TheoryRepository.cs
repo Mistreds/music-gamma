@@ -131,7 +131,10 @@ public sealed partial class TheoryRepository(GammaDbContext context) : ITheoryRe
             ReadDouble(values, UserSettingKeys.MusicVolume, UserSettingDefaults.MusicVolume),
             ParseClicks(ReadString(values, UserSettingKeys.ClickSounds, UserSettingDefaults.ClickSounds)),
             ReadString(values, "simpleNames", "false") == "true",
-            ReadString(values, "local.input", ""));
+            ReadString(values, "local.input", ""),
+            ReadBool(values, UserSettingKeys.MetronomeEighths, false),
+            ReadInt(values, UserSettingKeys.PauseBars, 0),
+            ReadString(values, UserSettingKeys.Chords, ""));
     }
 
     public async Task<IReadOnlyList<FretOverrideEntity>> GetFretOverridesAsync(

@@ -17,13 +17,14 @@ public sealed partial class PlayerBarViewModel : ViewModelBase, IDisposable
 {
     private readonly ITabPlayback playback;
     private readonly GuitarInputViewModel input;
-    public bool JoinEnds { get; set; }
     private PlaybackNote[] notes = [];
     private PlayerStatus status = PlayerStatus.Idle;
     private int currentIndex = -1;
     private double bpm = 80;
     private bool loop = true;
+    private int pauseBars;
     private bool metronome;
+    private int metronomeDivisionIndex;
     private double musicVolumePercent = 80;
     private string clickSoundsCsv = "click";
     private string playPauseText = "Играть";
@@ -99,7 +100,23 @@ public sealed partial class PlayerBarViewModel : ViewModelBase, IDisposable
         {
             if (loop != value) CancelTempo();
             this.RaiseAndSetIfChanged(ref loop, value);
-            playback.SetLoop(value);
+            playback.SetLoop(value, PauseBars);
+            this.RaisePropertyChanged(nameof(CanSetPause));
+        }
+    }
+
+    public bool CanSetPause => Loop && !Study;
+    public IReadOnlyList<string> PauseChoices { get; } =
+        ["Без паузы", "1 такт", "2 такта", "3 такта", "4 такта", "5 тактов", "6 тактов", "7 тактов", "8 тактов"];
+
+    public int PauseBars
+    {
+        get => pauseBars;
+        set
+        {
+            if (value < 0 || value >= PauseChoices.Count) return;
+            this.RaiseAndSetIfChanged(ref pauseBars, value);
+            playback.SetLoop(Loop, value);
         }
     }
 
@@ -109,9 +126,22 @@ public sealed partial class PlayerBarViewModel : ViewModelBase, IDisposable
         set
         {
             this.RaiseAndSetIfChanged(ref metronome, value);
-            playback.SetMetronome(value);
+            ApplyMetronome();
         }
     }
+
+    public int MetronomeDivisionIndex
+    {
+        get => metronomeDivisionIndex;
+        set
+        {
+            if (value is not (0 or 1)) return;
+            this.RaiseAndSetIfChanged(ref metronomeDivisionIndex, value);
+            ApplyMetronome();
+        }
+    }
+
+    private void ApplyMetronome() => playback.SetMetronome(Metronome, MetronomeDivisionIndex == 1);
 
     public double MusicVolumePercent
     {
@@ -135,10 +165,11 @@ public sealed partial class PlayerBarViewModel : ViewModelBase, IDisposable
 
     public string VolumeText => $"Громкость {MusicVolumePercent.ToString("0", CultureInfo.InvariantCulture)}%";
 
-    public void ApplySettings(int bpmValue, bool loopValue, bool metronomeValue, double volume, IReadOnlyList<string> clickSounds)
+    public void ApplySettings(int bpmValue, bool loopValue, bool metronomeValue, bool eighths, double volume, IReadOnlyList<string> clickSounds)
     {
         Bpm = bpmValue;
         Loop = loopValue;
+        MetronomeDivisionIndex = eighths ? 1 : 0;
         Metronome = metronomeValue;
         MusicVolumePercent = volume * 100d;
         ApplyClickSounds(clickSounds);
@@ -253,7 +284,7 @@ public sealed partial class PlayerBarViewModel : ViewModelBase, IDisposable
     private void StartFromUi()
     {
         playback.SetMusicVolume(MusicVolumePercent / 100d);
-        playback.SetMetronome(Metronome);
+        ApplyMetronome();
         playback.SetClickSounds(SelectedIds());
         if (notes.Length == 0)
             return;

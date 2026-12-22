@@ -16,7 +16,7 @@ public sealed partial class PlayerBarViewModel
     private readonly DispatcherTimer evaluation = new() { Interval = TimeSpan.FromMilliseconds(20) };
     private AttemptEvaluator evaluator = new();
     private int modeIndex, lastLap, roundBpm;
-    private bool ending, started, incomplete;
+    private bool ending, started, incomplete, betweenPasses;
     private string feedback = "";
     private int studyIndex;
     private readonly TempoPolicy tempo = new();
@@ -75,6 +75,7 @@ public sealed partial class PlayerBarViewModel
             this.RaiseAndSetIfChanged(ref modeIndex, value);
             this.RaisePropertyChanged(nameof(Checking));
             this.RaisePropertyChanged(nameof(Study));
+            this.RaisePropertyChanged(nameof(CanSetPause));
             this.RaisePropertyChanged(nameof(Timed));
             ClearScores?.Invoke();
             SetInputError(false);
@@ -127,7 +128,7 @@ public sealed partial class PlayerBarViewModel
         }
         else Feedback = "";
         playback.BeginSequence(notes.Select(n => n.Midi).ToArray(), Bpm, Loop, resume,
-            new(JoinEnds, Timed, Timed ? 4 : 0));
+            new(Timed, Timed ? 4 : 0));
     }
 
     private void OnPulse(PlaybackPulse pulse)
@@ -135,8 +136,19 @@ public sealed partial class PlayerBarViewModel
         var run = Volatile.Read(ref generation);
         UiThread.Run(() =>
         {
-            if (run != generation || !IsPlaying || Study || (uint)pulse.Index >= (uint)notes.Length) return;
-            if (pulse.Lap != lastLap && !Timed) PublishRound(true);
+            if (run != generation || !IsPlaying || Study) return;
+            if (pulse.Index == -1)
+            {
+                if (betweenPasses) return;
+                betweenPasses = true;
+                CurrentIndex = -1;
+                elapsed.Stop();
+                if (!Timed) PublishRound(true);
+                return;
+            }
+            if ((uint)pulse.Index >= (uint)notes.Length) return;
+            if (!betweenPasses && pulse.Lap != lastLap && !Timed) PublishRound(true);
+            betweenPasses = false;
             lastLap = pulse.Lap;
             if (pulse.Index == 0 && !Timed) roundBpm = (int)pulse.Bpm;
             if (queuedTempo == (int)pulse.Bpm)
@@ -181,7 +193,7 @@ public sealed partial class PlayerBarViewModel
         marks.Add(result);
         StepScored?.Invoke(result);
         studyIndex++;
-        if (studyIndex >= LapLength)
+        if (studyIndex >= notes.Length)
         {
             PublishRound(true);
             if (!Loop) { Complete(); return; }
@@ -191,8 +203,6 @@ public sealed partial class PlayerBarViewModel
         else Feedback = $"Верно с первой попытки · {marks.Count(s => s.Pitch)} из {marks.Count}";
         CurrentIndex = studyIndex;
     }
-
-    private int LapLength => Loop && JoinEnds && notes.Length > 1 ? notes.Length - 1 : notes.Length;
 
     // The timer only waits for delayed input. Pulse timestamps come from the audio scheduler.
     private void EvaluatePending(object? sender, EventArgs args)
@@ -213,10 +223,10 @@ public sealed partial class PlayerBarViewModel
                     ? $"Ожидалась {target.Pitch}, прозвучала {NoteSpelling.WithOctave(NoteSpelling.Name(played, false), played)}" :
                 !result.OnBeat ? result.DeltaMs < 0 ? "Рано" : "Поздно" : "Верно";
             Feedback = message + $" · ноты {marks.Count(s => s.Pitch)} · ритм {marks.Count(s => s.OnBeat)} из {marks.Count(s => !s.Unrated)}";
-            if (pulse.Index + 1 == LapLength)
+            if (pulse.Index + 1 == notes.Length)
             {
-                PublishRound(marks.Count == LapLength);
-                if (Loop) elapsed.Restart();
+                PublishRound(marks.Count == notes.Length);
+                if (Loop && !betweenPasses) elapsed.Restart();
             }
         }
         if (ending && awaiting.Count == 0) Complete();
@@ -225,7 +235,7 @@ public sealed partial class PlayerBarViewModel
     private void PublishRound(bool full)
     {
         if (!started || (Checking && marks.Count == 0 && full)) return;
-        var seconds = full && !Study && !incomplete ? LapLength * 30d / roundBpm : elapsed.Elapsed.TotalSeconds;
+        var seconds = full && !Study && !incomplete ? notes.Length * 30d / roundBpm : elapsed.Elapsed.TotalSeconds;
         var result = new RoundResult(Mode, roundBpm, seconds, full && !incomplete, marks.ToArray());
         if (Timed)
             Feedback = $"Ноты {result.Correct}/{result.Rated} · ритм {result.InTime}/{result.Rated} · " +
@@ -261,13 +271,13 @@ public sealed partial class PlayerBarViewModel
     {
         SuspendPractice();
         if (started && (marks.Count > 0 || elapsed.Elapsed.TotalSeconds > .05)) PublishRound(false);
-        started = ending = false;
+        started = ending = betweenPasses = false;
         elapsed.Reset();
     }
 
     private void Complete()
     {
-        if (!Checking) PublishRound(true);
+        if (!Checking && !betweenPasses) PublishRound(true);
         EndPractice();
         SetStatus(PlayerStatus.Idle);
         CurrentIndex = -1;

@@ -1,0 +1,78 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="using:Gamma.Desktop.Views"
+             xmlns:vm="using:Gamma.Desktop.ViewModels"
+             x:Class="Gamma.Desktop.Views.RhythmView" x:DataType="vm:RhythmViewModel" x:CompileBindings="True">
+  <Grid Classes="exercise" RowDefinitions="Auto,Auto,*,Auto,Auto">
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+      <TextBlock Classes="title" Text="Ритмика" VerticalAlignment="Center"/>
+      <StackPanel Grid.Column="1" IsVisible="{Binding Checking}" Orientation="Horizontal" Spacing="12">
+        <TextBlock Classes="muted" MaxWidth="370" TextTrimming="CharacterEllipsis" Text="{Binding Input.Source}" VerticalAlignment="Center"/>
+        <ProgressBar Width="86" Height="6" Maximum="100" Value="{Binding Input.Level, Mode=OneWay}" VerticalAlignment="Center"/>
+      </StackPanel>
+    </Grid>
+    <Border Grid.Row="1" Classes="panel" Padding="16,12">
+      <Grid IsEnabled="{Binding CanEdit}" ColumnDefinitions="92,1.2*,*,*,*" ColumnSpacing="12">
+        <StackPanel Spacing="5">
+          <TextBlock Classes="kicker" Text="Размер"/>
+          <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Meters}" SelectedIndex="{Binding MeterIndex, Mode=TwoWay}" AutomationProperties.Name="Размер такта"/>
+        </StackPanel>
+        <StackPanel Grid.Column="1" Spacing="5">
+          <TextBlock Classes="kicker" Text="Рисунок"/>
+          <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Patterns}" SelectedIndex="{Binding PatternIndex, Mode=TwoWay}" AutomationProperties.Name="Ритмический рисунок"/>
+        </StackPanel>
+        <StackPanel Grid.Column="2" Spacing="5">
+          <TextBlock Classes="kicker" Text="Штрих"/>
+          <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Styles}" SelectedIndex="{Binding StyleIndex, Mode=TwoWay}" AutomationProperties.Name="Штрих"/>
+        </StackPanel>
+        <StackPanel Grid.Column="3" Spacing="5">
+          <TextBlock Classes="kicker" Text="Что играть"/>
+          <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Sounds}" SelectedIndex="{Binding SoundIndex, Mode=TwoWay}" AutomationProperties.Name="Что играть"/>
+        </StackPanel>
+        <StackPanel Grid.Column="4" Spacing="5">
+          <TextBlock Classes="kicker" Text="Режим"/>
+          <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Modes}" SelectedIndex="{Binding ModeIndex, Mode=TwoWay}" AutomationProperties.Name="Режим тренировки ритма"/>
+        </StackPanel>
+      </Grid>
+    </Border>
+    <Border Grid.Row="2" Classes="panel" Padding="0,14" ClipToBounds="True">
+      <Grid RowDefinitions="Auto,*,Auto">
+        <Grid Margin="18,0" ColumnDefinitions="*,Auto">
+          <TextBlock Classes="section" Text="{Binding Detail}"/>
+          <TextBlock Grid.Column="1" Classes="accent" Text="{Binding Counter}" VerticalAlignment="Center"/>
+        </Grid>
+        <views:RhythmLane Grid.Row="1" Margin="0,8" ClipToBounds="True" AutomationProperties.Name="Ритмическая дорожка с длительностями и направлениями ударов"/>
+        <Grid Grid.Row="2" Margin="18,0" ColumnDefinitions="*,Auto" ColumnSpacing="10">
+          <TextBlock Classes="muted" Text="{Binding Legend}" TextWrapping="Wrap"/>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" IsVisible="{Binding Checking}">
+            <Ellipse Width="10" Height="10" StrokeThickness="1.5" Stroke="{DynamicResource ThemeMutedBrush}"/>
+            <TextBlock Classes="muted" Text="Цель"/>
+            <Ellipse Margin="8,0,0,0" Width="8" Height="8" Fill="{DynamicResource ThemePlayBrush}"/>
+            <TextBlock Classes="muted" Text="Услышанный удар"/>
+          </StackPanel>
+        </Grid>
+      </Grid>
+    </Border>
+    <Border Grid.Row="3" Classes="panel" Padding="18,12">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+        <StackPanel Spacing="5">
+          <TextBlock FontSize="18" FontWeight="SemiBold" Text="{Binding Feedback}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
+          <TextBlock Classes="muted" Text="{Binding Summary}" TextWrapping="Wrap"/>
+        </StackPanel>
+        <TextBlock Grid.Column="1" Classes="accent" FontSize="28" VerticalAlignment="Center" Text="{Binding Accuracy}"
+                   ToolTip.Tip="Доля точных попаданий среди ожидаемых и лишних ударов"/>
+      </Grid>
+    </Border>
+    <Border Grid.Row="4" Classes="panel" Padding="16,10">
+      <Grid ColumnDefinitions="Auto,Auto,24,Auto,*,Auto" ColumnSpacing="10">
+        <Button Classes="primary" MinWidth="135" Content="{Binding PlayText}" Command="{Binding PlayCommand}" VerticalAlignment="Center"/>
+        <Button Grid.Column="1" Content="Стоп" IsEnabled="{Binding HasSession}" Command="{Binding StopCommand}" VerticalAlignment="Center"/>
+        <TextBlock Grid.Column="3" VerticalAlignment="Center" FontWeight="SemiBold" Text="Темп, BPM"/>
+        <Slider Grid.Column="4" IsEnabled="{Binding CanEdit}" Minimum="48" Maximum="160" TickFrequency="1" IsSnapToTickEnabled="True"
+                Value="{Binding Bpm, Mode=TwoWay}" VerticalAlignment="Center" AutomationProperties.Name="Темп ритмики"/>
+        <NumericUpDown Grid.Column="5" Width="128" Minimum="48" Maximum="160" Value="{Binding Bpm, Mode=TwoWay}" FormatString="0"
+                       IsEnabled="{Binding CanEdit}" VerticalAlignment="Center" AutomationProperties.Name="Темп в BPM"/>
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>

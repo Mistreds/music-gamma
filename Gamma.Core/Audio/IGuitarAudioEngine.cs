@@ -4,7 +4,7 @@ namespace Gamma.Core.Audio;
 /// Guitar pluck, metronome clicks, and the eighth-note scheduler.
 /// <see cref="StartAsync"/> opens the output device. <see cref="BeginSequence"/> is the only note clock.
 /// </summary>
-public interface IGuitarAudioEngine
+public interface IGuitarAudioEngine : IRhythmPlayback
 {
     /// <summary>True after the PCM device accepted a stream. False when playback stays silent.</summary>
     bool OutputAvailable { get; }
@@ -25,7 +25,7 @@ public interface IGuitarAudioEngine
 
     void SetClickVolume(double volume);
 
-    void SetMetronome(bool enabled);
+    void SetMetronome(bool enabled, bool eighths = false);
 
     void SetClickSounds(IReadOnlyList<string> soundIds);
 
@@ -39,5 +39,5 @@ public interface IGuitarAudioEngine
 
     void SetTempo(double bpm);
 
-    void SetLoop(bool loop);
+    void SetLoop(bool loop, int pauseBars = 0);
 }

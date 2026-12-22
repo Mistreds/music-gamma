@@ -209,16 +209,77 @@ public sealed class PlaybackEngineTests
     }
 
     [Fact]
-    public void MergesOnlyAutomaticTurnaroundsAndAppliesTempoAtLapStart()
+    public void PlaysBothMatchingEndpointsAndAppliesTempoAtLapStart()
     {
-        var scheduler = new TabScheduler { Loop = true, Bpm = 120, JoinEnds = true };
+        var scheduler = new TabScheduler { Loop = true, Bpm = 120 };
         int[] notes = [45, 48, 45];
         var hits = new List<ScheduledHit>();
         scheduler.Begin(0, false);
         scheduler.NextLapBpm = 100;
         scheduler.Collect(1, notes, hits);
-        Assert.Equal([0, 1, 0, 1, 0], hits.Select(h => h.Index));
-        Assert.Equal([120d, 120d, 100d, 100d, 100d], hits.Select(h => h.Bpm));
+        Assert.Equal([0, 1, 2, 0, 1], hits.Select(h => h.Index));
+        Assert.Equal([45, 48, 45, 45, 48], hits.Select(h => h.Midi));
+        Assert.Equal(0.25, hits[3].TimeSeconds - hits[2].TimeSeconds, 8);
+        Assert.Equal([120d, 120d, 120d, 100d, 100d], hits.Select(h => h.Bpm));
+    }
+
+    [Fact]
+    public void EighthClicksFollowEveryNoteAcrossPauseAndLoop()
+    {
+        var clock = new TabScheduler { Bpm = 120, Metronome = true, MetronomeEighths = true };
+        int[] notes = [45, 48, 45];
+        var hits = new List<ScheduledHit>();
+        clock.Begin(0, false);
+        clock.Collect(0.5, notes, hits);
+        clock.Pause();
+        clock.Begin(1, true);
+        clock.Collect(2.2, notes, hits);
+        Assert.Equal(9, hits.Count);
+        Assert.All(hits, hit => Assert.True(hit.Click));
+        Assert.Equal([0L, 8L], hits.Where(h => h.Accent).Select(h => h.Ordinal));
+        Assert.Equal(0, hits[3].Index);
+        Assert.Equal(0.25, hits[4].TimeSeconds - hits[3].TimeSeconds, 8);
+    }
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, false)]
+    [InlineData(2, true)]
+    public void PauseBarsKeepTheClickAndDelayOnlyTheNextPass(int bars, bool eighths)
+    {
+        var clock = new TabScheduler { Bpm = 120, PauseBars = bars, Metronome = true, MetronomeEighths = eighths };
+        var hits = new List<ScheduledHit>();
+        clock.Begin(0, false);
+        clock.NextLapBpm = 100;
+        clock.Collect(0.75 + 2 * bars, [45, 48, 45], hits);
+        var notes = hits.Where(h => !h.IsRest).ToArray();
+        Assert.Equal([0, 1, 2, 0], notes.Select(h => h.Index));
+        Assert.Equal(0.25 + 2 * bars, notes[3].TimeSeconds - notes[2].TimeSeconds, 8);
+        Assert.Equal(1, notes[3].Lap);
+        Assert.Equal(100, notes[3].Bpm);
+        Assert.Equal(8 * bars, hits.Count(h => h.IsRest));
+        Assert.Equal((eighths ? 8 : 4) * bars, hits.Count(h => h.IsRest && h.Click));
+        Assert.Equal(bars, hits.Count(h => h.IsRest && h.Accent));
+    }
+
+    [Fact]
+    public void ResumeRestFromAudibleStepAndStopWithoutTrailingPause()
+    {
+        var clock = new TabScheduler { Bpm = 120, PauseBars = 1 };
+        var hits = new List<ScheduledHit>();
+        clock.Begin(0, false);
+        clock.Collect(1.5, [45], hits);
+        var heard = hits[3];
+        clock.PauseAt(heard.Index, heard.Ordinal, heard.Lap, heard.RestStep);
+        hits.Clear();
+        clock.Begin(2, true);
+        clock.Collect(3.25, [45], hits);
+        Assert.Equal([4, 5, 6, 7, 8, 0], hits.Select(h => h.RestStep));
+        Assert.DoesNotContain(hits, h => h.Click);
+        clock.Loop = false;
+        clock.Collect(4, [45], hits);
+        Assert.True(clock.Completed);
+        Assert.Equal(6, hits.Count);
     }
 
     [Fact]

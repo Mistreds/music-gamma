@@ -1,0 +1,97 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Gamma.Desktop.ViewModels"
+             xmlns:views="using:Gamma.Desktop.Views"
+             x:Class="Gamma.Desktop.Views.ChordTheoryView" x:DataType="vm:ChordTrainerViewModel" x:CompileBindings="True">
+  <Grid Classes="exercise" RowDefinitions="Auto,*">
+    <Grid ColumnDefinitions="*,Auto">
+      <TextBlock Classes="title" Text="Теория аккордов" VerticalAlignment="Center"/>
+      <Button Grid.Column="1" Content="К тренажёру" Command="{Binding ReturnCommand}" ToolTip.Tip="Вернуться к аккордам · Esc"/>
+    </Grid>
+    <Grid Grid.Row="1" ColumnDefinitions="224,*" ColumnSpacing="14">
+      <Border Classes="panel" Padding="10">
+        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
+          <TextBlock Classes="kicker" Text="УРОКИ" LetterSpacing="1.4" Margin="10,6"/>
+          <ScrollViewer Grid.Row="1">
+            <ItemsControl ItemsSource="{Binding Theory.Topics}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:SelectableItem">
+                  <Button Classes="scale" Classes.selected="{Binding IsSelected}" Margin="0,0,4,4" Padding="9,9"
+                          Command="{Binding SelectCommand}" HorizontalContentAlignment="Stretch">
+                    <Grid ColumnDefinitions="21,*" ColumnSpacing="6">
+                      <TextBlock Text="{Binding Subtitle}" Classes="kicker" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="1" FontSize="13" Text="{Binding Label}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    </Grid>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+          <Button Grid.Row="2" Content="{Binding Theory.ExerciseLabel}" Classes.selected="{Binding Theory.IsExercise}"
+                  HorizontalAlignment="Stretch" Command="{Binding ExerciseCommand}" IsVisible="{Binding Theory.HasExercise}"/>
+        </Grid>
+      </Border>
+      <Border Grid.Column="1" Classes="panel" Padding="18,16,6,16">
+        <ScrollViewer x:Name="Page">
+          <StackPanel Margin="0,0,14,2" Spacing="13">
+            <TextBlock FontSize="21" FontWeight="SemiBold" Text="{Binding Theory.Title}" TextWrapping="Wrap"/>
+            <TextBlock Classes="body" Text="{Binding Theory.Introduction}"/>
+            <ItemsControl ItemsSource="{Binding Theory.Scale}" IsVisible="{Binding Theory.ShowScale}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="7"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:LessonDegree">
+                  <Border Classes="tone" Classes.tonic="{Binding InChord}" Margin="0,0,6,0" Padding="6,7">
+                    <StackPanel Spacing="3">
+                      <TextBlock Classes="kicker" HorizontalAlignment="Center" Text="{Binding Number}"/>
+                      <TextBlock FontSize="19" Classes.accent="{Binding InChord}" HorizontalAlignment="Center" Text="{Binding Name}"/>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <ItemsControl ItemsSource="{Binding Theory.Variants}" IsVisible="{Binding !Theory.ShowScale}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="6" LineSpacing="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:SelectableItem">
+                  <Button Content="{Binding Label}" Classes.selected="{Binding IsSelected}" Command="{Binding SelectCommand}" MinWidth="52"/>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Grid ColumnDefinitions="1.5*,*" ColumnSpacing="14">
+              <StackPanel VerticalAlignment="Center" Spacing="10">
+                <TextBlock Classes="section" Text="{Binding Theory.ChordTitle}" TextWrapping="Wrap"/>
+                <TextBlock Classes="muted" TextWrapping="Wrap" Text="Под каждой нотой указана ступень. Нажми на ноту, чтобы услышать её."/>
+                <ItemsControl ItemsSource="{Binding Theory.Notes}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="6" LineSpacing="5"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SelectableItem">
+                      <Button Classes.selected="{Binding IsSelected}" Padding="6,5" MinWidth="40" Command="{Binding SelectCommand}">
+                        <StackPanel Spacing="2">
+                          <TextBlock Text="{Binding Label}" FontWeight="SemiBold" FontSize="17" HorizontalAlignment="Center"/>
+                          <TextBlock Text="{Binding Subtitle}" FontSize="13" HorizontalAlignment="Center"/>
+                        </StackPanel>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock FontSize="14" TextWrapping="Wrap" Foreground="{DynamicResource ThemePlayBrush}" Text="{Binding Theory.FocusText}"/>
+                <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Theory.Voicing}"/>
+                <WrapPanel ItemSpacing="8" LineSpacing="4">
+                  <Button Classes="primary" Content="По нотам" Command="{Binding FormulaCommand}" ToolTip.Tip="Все ноты формулы по очереди"/>
+                  <Button Content="На гитаре" Command="{Binding GripCommand}" ToolTip.Tip="Сыграть аккорд по схеме справа"/>
+                </WrapPanel>
+                <TextBlock Classes="warning" IsVisible="{Binding HasFeedback}" Text="{Binding Feedback}"/>
+              </StackPanel>
+              <Border Grid.Column="1" Background="{DynamicResource ThemeBgBrush}" CornerRadius="10" MinHeight="280" MaxHeight="340">
+                <views:ChordDiagram Chord="{Binding Theory.Chord}" Tone="{Binding Theory.Focus}" AutomationProperties.Name="{Binding Theory.Voicing}"/>
+              </Border>
+            </Grid>
+            <TextBlock Classes="body" Text="{Binding Theory.Details}" IsVisible="{Binding !Theory.IsExercise}"/>
+            <Button Content="{Binding Theory.NextLabel}" HorizontalAlignment="Right" Command="{Binding NextLessonCommand}"
+                    IsVisible="{Binding Theory.HasNext}"/>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>

@@ -1,10 +1,13 @@
 namespace Gamma.Audio.Scheduling;
 
 public readonly record struct ScheduledHit(int Index, double TimeSeconds, int Midi, bool Click, bool Accent,
-    long Ordinal, int Lap, double Bpm);
+    long Ordinal, int Lap, double Bpm, int RestStep = 0)
+{
+    public bool IsRest => RestStep > 0;
+}
 
 /// <summary>
-/// Eighth-note clock from the React player: step = 60/bpm/2, 0.18s lookahead, click on even steps, accent every 8.
+/// Eighth-note clock from the React player: step = 60/bpm/2, 0.18s lookahead, quarter or eighth clicks, accent every 8 steps.
 /// </summary>
 public sealed class TabScheduler
 {
@@ -14,7 +17,10 @@ public sealed class TabScheduler
     private double nextTime;
     private long ordinal;
     private int lap;
-    public bool JoinEnds { get; set; }
+    // Keep Index on the last note while counting silent eighths between passes.
+    private int restStep;
+    public int PauseBars { get; set; }
+    public bool MetronomeEighths { get; set; }
     public double? NextLapBpm { get; set; }
 
     public double NextTime => nextTime;
@@ -49,21 +55,22 @@ public sealed class TabScheduler
         if (!resume)
         {
             Index = -1;
-            ordinal = lap = 0;
+            ordinal = lap = restStep = 0;
             NextLapBpm = null;
         }
         nextTime = now + LeadInSeconds;
     }
 
-    public void Pause() => PauseAt(Index, ordinal - 1, lap);
+    public void Pause() => PauseAt(Index, ordinal - 1, lap, restStep);
 
-    public void PauseAt(int audibleIndex, long? audibleOrdinal = null, int audibleLap = 0)
+    public void PauseAt(int audibleIndex, long? audibleOrdinal = null, int audibleLap = 0, int audibleRestStep = 0)
     {
         IsPlaying = false;
         Completed = false;
         Index = audibleIndex;
         ordinal = (audibleOrdinal ?? audibleIndex) + 1;
         lap = audibleLap;
+        restStep = audibleRestStep;
         NextLapBpm = null;
     }
 
@@ -81,12 +88,11 @@ public sealed class TabScheduler
             return;
 
         var horizon = now + LookaheadSeconds;
-        int length = Loop && JoinEnds && notes.Length > 1 && notes[0] == notes[^1] ? notes.Length - 1 : notes.Length;
         var guard = 0;
         while (nextTime < horizon && guard++ < 64)
         {
             var index = Index + 1;
-            if (index >= length)
+            if (index >= notes.Length)
             {
                 if (!Loop)
                 {
@@ -96,18 +102,27 @@ public sealed class TabScheduler
                     return;
                 }
 
-                index = 0;
-                lap++;
-                if (NextLapBpm is double tempo)
+                if (restStep < PauseBars * 8)
                 {
-                    Bpm = tempo;
-                    NextLapBpm = null;
+                    restStep++;
+                    index = Index;
+                }
+                else
+                {
+                    restStep = 0;
+                    index = 0;
+                    lap++;
+                    if (NextLapBpm is double tempo)
+                    {
+                        Bpm = tempo;
+                        NextLapBpm = null;
+                    }
                 }
             }
 
             Index = index;
-            var click = Metronome && ordinal % 2 == 0;
-            into.Add(new ScheduledHit(index, nextTime, notes[index], click, ordinal % 8 == 0, ordinal, lap, Bpm));
+            var click = Metronome && (MetronomeEighths || ordinal % 2 == 0);
+            into.Add(new ScheduledHit(index, nextTime, notes[index], click, ordinal % 8 == 0, ordinal, lap, Bpm, restStep));
             ordinal++;
             nextTime += StepSeconds;
         }

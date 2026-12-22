@@ -7,6 +7,36 @@ namespace Gamma.Tests.Theory;
 public sealed class UpgradeTests
 {
     [Fact]
+    public async Task ChordLessons_AreAddedToExistingCatalogOnceWithoutOverwritingEdits()
+    {
+        var folder = Directory.CreateTempSubdirectory("gamma-lessons-");
+        try
+        {
+            var cs = GammaDatabase.FileConnectionString(Path.Combine(folder.FullName, "lessons.db")) + ";Pooling=False";
+            await using (var original = await TheorySession.OpenAsync(cs))
+                await original.Repository.UpdateLessonAsync("intervals", "Мои интервалы", "Мой текст");
+            await using (var db = new SqliteConnection(cs))
+            {
+                await db.OpenAsync();
+                using var command = db.CreateCommand();
+                command.CommandText = "DELETE FROM TheoryLessons WHERE Id LIKE 'chord-%'";
+                Assert.Equal(8, await command.ExecuteNonQueryAsync());
+            }
+            await using (var updated = await TheorySession.OpenAsync(cs))
+            {
+                Assert.Equal(14, (await updated.Repository.GetLessonsAsync()).Count);
+                Assert.Contains("Cmaj7", (await updated.Repository.GetLessonAsync("chord-seventh")).Body);
+                await updated.Repository.UpdateLessonAsync("chord-seventh", "Моя септима", "Проверка");
+            }
+            await using var reopened = await TheorySession.OpenAsync(cs);
+            Assert.Equal(14, (await reopened.Repository.GetLessonsAsync()).Count);
+            Assert.Equal("Проверка", (await reopened.Repository.GetLessonAsync("chord-seventh")).Body);
+            Assert.Equal("Мой текст", (await reopened.Repository.GetLessonAsync("intervals")).Body);
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [Fact]
     public async Task FailedCatalogUpgradeRollsBackSchemaAndCanBeRetried()
     {
         var folder = Directory.CreateTempSubdirectory("gamma-rollback-");

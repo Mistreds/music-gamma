@@ -123,11 +123,8 @@ public sealed partial class MainWindowViewModel
                 tab.SelectFragment(previous.Start, previous.Start + previous.ActiveNotes.Count - 1);
         }
         tab.BeforeSelection = Player.Pause;
-        bool Join() => !tab.IsCustom && !tab.Fragment && next.Request.Direction == RunDirection.Both;
-        Player.JoinEnds = Join();
         tab.RangeChanged = () =>
         {
-            Player.JoinEnds = Join();
             Player.SetNotes(tab.ActiveNotes);
             next.Highlight(-1);
         };

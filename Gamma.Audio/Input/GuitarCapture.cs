@@ -11,27 +11,34 @@ namespace Gamma.Audio.Input;
 
 public interface IGuitarCapture : IDisposable
 {
+    string Info { get; }
+    event Action<double>? Strike;
     event Action<double>? Level;
     event Action<double>? Impulse;
     event Action<DetectedNote>? Attack;
+    event Action<DetectedStrum>? Strum;
     event Action<string>? Fault;
     void Start(string name, int inputChannel);
 }
 
-public sealed class GuitarCapture : IGuitarCapture
+public sealed class GuitarCapture(bool asio = false) : IGuitarCapture
 {
-    private const int Capacity = 64;
-    private readonly float[][] blocks = Enumerable.Range(0, Capacity).Select(_ => new float[NoteDetector.Block]).ToArray();
-    private readonly double[] timestamps = new double[Capacity];
+    private CaptureBuffer buffer = null!;
+    private readonly RhythmDetector rhythm = new();
     private readonly NoteDetector detector = new();
-    private readonly MiniAudioEngine engine = new();
+    private MiniAudioEngine? engine;
+    private AsioInput? driver;
     private AudioCaptureDevice? device;
-    private int channel, read, write, offset, overflow, disposed;
+    private int channel, overflow, disposed;
+    private string? fault;
     private Thread? worker;
 
+    public string Info { get; private set; } = "";
+    public event Action<double>? Strike;
     public event Action<double>? Level;
     public event Action<double>? Impulse;
     public event Action<DetectedNote>? Attack;
+    public event Action<DetectedStrum>? Strum;
     public event Action<string>? Fault;
     public static double Now => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
 
@@ -41,9 +48,49 @@ public sealed class GuitarCapture : IGuitarCapture
         return audio.CaptureDevices.Select(d => d.Name).Distinct().ToArray();
     }
 
+    public static string[] AsioDrivers() => OperatingSystem.IsWindows() ? AsioInput.Drivers() : [];
+    public static string[] AsioChannels(string driver) =>
+        OperatingSystem.IsWindows() ? AsioInput.Channels(driver) : [];
+
     public void Start(string name, int inputChannel)
     {
-        if (device != null) throw new InvalidOperationException("Вход уже открыт.");
+        ObjectDisposedException.ThrowIf(disposed != 0, this);
+        if (device != null || driver != null) throw new InvalidOperationException("Вход уже открыт.");
+        if (asio)
+        {
+            if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("ASIO доступен в Windows.");
+            var ready = new TaskCompletionSource();
+            worker = AsioInput.StartThread(() =>
+            {
+                try
+                {
+                    if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
+                    using var input = new AsioInput(name, inputChannel, reason => Volatile.Write(ref fault, reason));
+                    driver = input;
+                    buffer = input.Buffer;
+                    Info = input.Info;
+                    input.Start();
+                    ready.SetResult();
+                    Consume();
+                }
+                catch (Exception ex)
+                {
+                    if (!ready.TrySetException(ex) && Volatile.Read(ref disposed) == 0)
+                        Fault?.Invoke("Сбой ASIO. " + ex.Message);
+                }
+            });
+            ready.Task.GetAwaiter().GetResult();
+            return;
+        }
+        StartSystem(name, inputChannel);
+        worker = new Thread(Consume) { IsBackground = true, Name = "Gamma input" };
+        worker.Start();
+    }
+
+    private void StartSystem(string name, int inputChannel)
+    {
+        engine = new MiniAudioEngine();
+        buffer = new CaptureBuffer(48000);
         channel = inputChannel;
         DeviceInfo? selected = null;
         if (name.Length > 0)
@@ -56,66 +103,61 @@ public sealed class GuitarCapture : IGuitarCapture
             new MiniAudioDeviceConfig { PeriodSizeInMilliseconds = 10 });
         device.OnAudioProcessed += Capture;
         device.Start();
-        worker = new Thread(Consume) { IsBackground = true, Name = "Gamma pitch" };
-        worker.Start();
     }
 
     // Single producer. Do not allocate, lock, dispatch UI events or analyze pitch here.
     private void Capture(Span<float> stereo, Capability capability)
     {
-        var time = Now;
-        int pos = write;
-        for (int i = 0; i + 1 < stereo.Length; i += 2)
-        {
-            if (offset == 0)
-            {
-                if ((pos + 1) % Capacity == Volatile.Read(ref read))
-                {
-                    Volatile.Write(ref overflow, 1);
-                    return;
-                }
-                timestamps[pos] = time - (stereo.Length - i) / 96000d;
-            }
-            blocks[pos][offset++] = channel switch
-            {
-                1 => stereo[i], 2 => stereo[i + 1], _ => (stereo[i] + stereo[i + 1]) * .5f
-            };
-            if (offset != NoteDetector.Block) continue;
-            offset = 0;
-            pos = (pos + 1) % Capacity;
-            Volatile.Write(ref write, pos);
-        }
+        if (!buffer.Write(stereo, Now, channel)) Volatile.Write(ref overflow, 1);
     }
 
     private void Consume()
     {
         var last = Now;
         int frames = 0;
+        var chords = Strum == null ? null : new StrumDetector();
+        Span<float> samples = stackalloc float[NoteDetector.Block];
         while (Volatile.Read(ref disposed) == 0)
         {
-            if (Volatile.Read(ref overflow) != 0 || Now - last > (frames == 0 ? 1.5 : .15))
+            if (Volatile.Read(ref fault) is string reason)
+            {
+                Fault?.Invoke(reason);
+                return;
+            }
+            if (Volatile.Read(ref overflow) != 0 || (OperatingSystem.IsWindows() && driver?.Overflow == true)
+                || Now - last > (frames == 0 ? 1.5 : .3))
             {
                 Fault?.Invoke("Нет данных со входа или пропущены аудиоблоки.");
                 return;
             }
-            if (read == Volatile.Read(ref write))
+            if (!buffer.TryRead(samples, out var stamp))
             {
                 Thread.Sleep(2);
                 continue;
             }
-            var stamp = timestamps[read];
             if (frames > 0 && stamp - last > .12)
             {
                 Fault?.Invoke("Прерван поток с аудиоустройства.");
                 return;
             }
             last = stamp;
-            var previous = detector.Level;
-            var attack = detector.Process(blocks[read], stamp);
-            if (previous < .007 && detector.Level > .014) Impulse?.Invoke(stamp);
-            Volatile.Write(ref read, (read + 1) % Capacity);
-            if (attack.HasValue) Attack?.Invoke(attack.Value);
-            if (++frames % 8 == 0) Level?.Invoke(detector.Level);
+            var strike = Strike;
+            if (strike != null && rhythm.Process(samples, stamp) is double onset) strike(onset);
+            double level = rhythm.Level;
+            if (chords != null)
+            {
+                if (chords.Process(samples, stamp) is { } strum) Strum?.Invoke(strum);
+                level = chords.Level;
+            }
+            else if (strike == null || Attack != null)
+            {
+                var previous = detector.Level;
+                var attack = detector.Process(samples, stamp);
+                level = detector.Level;
+                if (previous < .007 && level > .014) Impulse?.Invoke(stamp);
+                if (attack.HasValue) Attack?.Invoke(attack.Value);
+            }
+            if (++frames % 8 == 0) Level?.Invoke(level);
         }
     }
 
@@ -132,8 +174,8 @@ public sealed class GuitarCapture : IGuitarCapture
         }
         finally
         {
-            worker?.Join(500);
-            engine.Dispose();
+            if (worker != Thread.CurrentThread) worker?.Join(1500);
+            engine?.Dispose();
         }
     }
 }

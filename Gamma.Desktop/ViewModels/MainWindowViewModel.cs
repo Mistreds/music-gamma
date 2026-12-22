@@ -42,6 +42,13 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IAsyncDisposabl
         this.gateway = gateway;
         Input = new GuitarInputViewModel(playback, inputFactory);
         Player = new PlayerBarViewModel(playback, Input);
+        Rhythm = new RhythmViewModel(playback, Input);
+        Chords = new ChordTrainerViewModel(playback, Input);
+        ChordGuideCommand = ReactiveCommand.Create(() =>
+        {
+            Navigate("chords");
+            if (IsChords) Chords.OpenTheory(false);
+        });
         Progress = new ProgressViewModel(RecallAsync, RepeatWeak);
         ProgressCommand = ReactiveCommand.CreateFromTask(ShowProgressAsync);
         ReturnCommand = ReactiveCommand.Create(ReturnToExercise);
@@ -90,6 +97,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IAsyncDisposabl
     public CatalogViewModel Catalog { get; } = new();
     public GuitarInputViewModel Input { get; }
     public PlayerBarViewModel Player { get; }
+    public RhythmViewModel Rhythm { get; }
+    public ChordTrainerViewModel Chords { get; }
+    public ReactiveCommand<Unit, Unit> ChordGuideCommand { get; }
     public ObservableCollection<SelectableItem> Themes { get; } = [];
     public IReadOnlyList<string> Directions { get; } = ["Вверх и вниз", "Вверх", "Вниз"];
     public ReactiveCommand<Unit, Unit> ExportSeedCommand { get; }
@@ -202,6 +212,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IAsyncDisposabl
     public bool IsLibrary => section == "library";
     public bool IsTheory => section == "theory";
     public bool IsPractice => section == "practice";
+    public bool IsRhythm => section == "rhythm";
+    public bool IsChords => section == "chords";
     public bool IsEditor => section == "editor";
     public bool IsSettings => section == "settings";
     public bool ConfirmLeave => pendingSection is not null;
@@ -228,11 +240,13 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IAsyncDisposabl
         if (IsPractice)
             Player.Pause();
         if (IsSettings) Input.Stop();
+        if (IsRhythm) Rhythm.Pause();
+        if (IsChords) Chords.CloseTheory();
         Progress.Visible = false;
 
         Editor = target == "editor" ? new EditorViewModel(Workspace!) : null;
         section = target;
-        foreach (var name in new[] { nameof(IsLibrary), nameof(IsTheory), nameof(IsPractice), nameof(IsEditor), nameof(IsSettings) })
+        foreach (var name in new[] { nameof(IsLibrary), nameof(IsTheory), nameof(IsPractice), nameof(IsRhythm), nameof(IsChords), nameof(IsEditor), nameof(IsSettings) })
             this.RaisePropertyChanged(name);
     }
 
@@ -301,6 +315,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IAsyncDisposabl
                  Position: await WorkspaceFactory.CreateAsync(s, request, Player.PreviewAsync, ct)),
                 CancellationToken.None);
             Catalog.Refresh(fresh.Scales, fresh.Position.Lessons);
+            Chords.Theory.Load(fresh.Position.Lessons);
             ApplyWorkspace(fresh.Position, preservePosition: true);
             RefreshRequired = false;
         }
@@ -336,10 +351,14 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IAsyncDisposabl
             }, CancellationToken.None);
             Catalog.Load(initial.Roots, initial.Categories, initial.Scales, initial.Positions,
                 initial.Tuning, initial.Intervals, initial.Lessons);
+            Chords.Theory.Load(initial.Lessons);
             var settings = initial.Settings;
-            Player.ApplySettings(settings.Bpm, settings.Loop, settings.Metronome, settings.MusicVolume, settings.ClickSounds);
+            Player.PauseBars = settings.PauseBars;
+            Player.ApplySettings(settings.Bpm, settings.Loop, settings.Metronome, settings.MetronomeEighths, settings.MusicVolume, settings.ClickSounds);
             Input.Restore(settings.Input);
             Input.SettingsChanged += json => _ = SaveSettingAsync("local.input", json);
+            Chords.Restore(settings.Chords);
+            Chords.SettingsChanged += json => _ = SaveSettingAsync(UserSettingKeys.Chords, json);
             Simplified = settings.Simplified;
             ThemeId = ThemeCatalog.Parse(settings.ThemeId);
             foreach (var theme in ThemeCatalog.All)
@@ -370,7 +389,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IAsyncDisposabl
         subscriptions.Dispose();
         closing.Dispose();
         loading?.Cancel();
+        Chords.Dispose();
         Input.Stop();
+        Rhythm.Dispose();
         Player.Dispose();
         if (gateway is not null)
             await gateway.DisposeAsync().ConfigureAwait(false);
@@ -403,10 +424,17 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IAsyncDisposabl
                 UserSettingKeys.MusicVolume,
                 (volume / 100d).ToString(CultureInfo.InvariantCulture))));
 
+        subscriptions.Add(this.WhenAnyValue(x => x.Player.PauseBars)
+            .Skip(1)
+            .Subscribe(bars => _ = SaveSettingAsync(UserSettingKeys.PauseBars, bars.ToString(CultureInfo.InvariantCulture))));
+
         subscriptions.Add(this.WhenAnyValue(x => x.Player.Loop)
             .Skip(1)
             .Subscribe(loop => _ = SaveSettingAsync(UserSettingKeys.Loop, loop ? "true" : "false")));
 
+        subscriptions.Add(this.WhenAnyValue(x => x.Player.MetronomeDivisionIndex)
+            .Skip(1)
+            .Subscribe(index => _ = SaveSettingAsync(UserSettingKeys.MetronomeEighths, index == 1 ? "true" : "false")));
         subscriptions.Add(this.WhenAnyValue(x => x.Player.Metronome)
             .Skip(1)
             .Subscribe(metronome => _ = SaveSettingAsync(UserSettingKeys.Metronome, metronome ? "true" : "false")));

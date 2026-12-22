@@ -7,10 +7,13 @@ public static class UserSettingKeys
 {
     public const string Theme = "theme";
     public const string Bpm = "bpm";
+    public const string PauseBars = "pauseBars";
     public const string Loop = "loop";
+    public const string MetronomeEighths = "metronomeEighths";
     public const string Metronome = "metronome";
     public const string MusicVolume = "musicVolume";
     public const string ClickSounds = "clickSounds";
+    public const string Chords = "local.chords";
 }
 
 public static class UserSettingDefaults

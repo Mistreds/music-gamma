@@ -34,7 +34,8 @@ public sealed class FileDatabaseTests
 
             Assert.Equal(20, scales.Count);
             Assert.Equal("Минорная пентатоника", scales[0].NameRu);
-            Assert.Equal(6, lessons.Count);
+            Assert.Equal(14, lessons.Count);
+            Assert.Contains(lessons, lesson => lesson.Id == "chord-seventh");
             Assert.Equal("intervals", lessons[0].Id);
             Assert.Equal(14, roots.Count);
             Assert.Equal(12, intervals.Count);

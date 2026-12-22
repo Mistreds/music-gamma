@@ -1,4 +1,5 @@
 using Gamma.Core.Audio;
+using Gamma.Core.Training;
 
 namespace Gamma.Desktop.Services;
 
@@ -20,6 +21,10 @@ public sealed class GuitarPlaybackAdapter : ITabPlayback, IDisposable
         remove => engine.Pulse -= value;
     }
     public void ScheduleTempo(double? bpm) => engine.ScheduleTempo(bpm);
+    public bool OutputAvailable => engine.OutputAvailable;
+    public RhythmClock RhythmClock => engine.RhythmClock;
+    public void BeginRhythm(RhythmPlan plan, bool example, bool metronome, double? resumeSeconds) =>
+        engine.BeginRhythm(plan, example, metronome, resumeSeconds);
 
     public ValueTask PlaySessionAsync(CancellationToken cancellationToken = default) =>
         engine.StartAsync(cancellationToken);
@@ -40,7 +45,7 @@ public sealed class GuitarPlaybackAdapter : ITabPlayback, IDisposable
 
     public void SetMusicVolume(double volume) => engine.SetMusicVolume(volume);
 
-    public void SetMetronome(bool enabled) => engine.SetMetronome(enabled);
+    public void SetMetronome(bool enabled, bool eighths = false) => engine.SetMetronome(enabled, eighths);
 
     public void SetClickSounds(IReadOnlyList<string> soundIds) => engine.SetClickSounds(soundIds);
 
@@ -51,7 +56,7 @@ public sealed class GuitarPlaybackAdapter : ITabPlayback, IDisposable
 
     public void SetTempo(double bpm) => engine.SetTempo(bpm);
 
-    public void SetLoop(bool loop) => engine.SetLoop(loop);
+    public void SetLoop(bool loop, int pauseBars = 0) => engine.SetLoop(loop, pauseBars);
 
     public void Dispose()
     {
@@ -67,6 +72,9 @@ public sealed class SilentTabPlayback : ITabPlayback
 {
     public event Action<PlaybackPulse>? Pulse { add { } remove { } }
     public void ScheduleTempo(double? bpm) { }
+    public bool OutputAvailable => false;
+    public RhythmClock RhythmClock => default;
+    public void BeginRhythm(RhythmPlan plan, bool example, bool metronome, double? resumeSeconds) { }
 
     public event Action<int>? IndexChanged
     {
@@ -94,7 +102,7 @@ public sealed class SilentTabPlayback : ITabPlayback
     {
     }
 
-    public void SetMetronome(bool enabled)
+    public void SetMetronome(bool enabled, bool eighths = false)
     {
     }
 
@@ -114,7 +122,7 @@ public sealed class SilentTabPlayback : ITabPlayback
     {
     }
 
-    public void SetLoop(bool loop)
+    public void SetLoop(bool loop, int pauseBars = 0)
     {
     }
 }

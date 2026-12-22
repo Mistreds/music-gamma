@@ -6,8 +6,9 @@ namespace Gamma.Desktop.Services;
 /// Desktop playback seam. Sequence timing lives in <see cref="IGuitarAudioEngine"/>;
 /// the player bar supplies MIDI and listens for the current index.
 /// </summary>
-public interface ITabPlayback
+public interface ITabPlayback : IRhythmPlayback
 {
+    bool OutputAvailable { get; }
     event Action<int>? IndexChanged;
     event Action<PlaybackPulse>? Pulse;
     void ScheduleTempo(double? bpm);
@@ -24,7 +25,7 @@ public interface ITabPlayback
 
     void SetMusicVolume(double volume);
 
-    void SetMetronome(bool enabled);
+    void SetMetronome(bool enabled, bool eighths = false);
 
     void SetClickSounds(IReadOnlyList<string> soundIds);
 
@@ -34,5 +35,5 @@ public interface ITabPlayback
 
     void SetTempo(double bpm);
 
-    void SetLoop(bool loop);
+    void SetLoop(bool loop, int pauseBars = 0);
 }

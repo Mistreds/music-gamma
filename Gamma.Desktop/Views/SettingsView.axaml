@@ -10,7 +10,8 @@
       <Border Classes="panel" DataContext="{Binding Input}" x:DataType="vm:GuitarInputViewModel">
         <StackPanel Spacing="8">
           <TextBlock Classes="section" Text="Вход для гитары"/>
-          <Grid ColumnDefinitions="*,156,Auto" ColumnSpacing="10">
+          <CheckBox Content="Использовать ASIO" IsVisible="{Binding SupportsAsio}" IsChecked="{Binding UseAsio, Mode=TwoWay}"/>
+          <Grid ColumnDefinitions="*,230,Auto" ColumnSpacing="10">
             <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Devices}" SelectedItem="{Binding Device, Mode=TwoWay}" AutomationProperties.Name="Аудиовход"/>
             <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding Channels}" SelectedIndex="{Binding Channel, Mode=TwoWay}" AutomationProperties.Name="Канал"/>
             <Button Grid.Column="2" Content="Найти входы" Command="{Binding RefreshCommand}"/>
@@ -22,6 +23,7 @@
             <TextBlock Classes="muted" Text="Задержка, мс" VerticalAlignment="Center"/>
             <NumericUpDown Minimum="0" Maximum="400" Width="106" Value="{Binding Delay, Mode=TwoWay}" FormatString="0"/>
           </WrapPanel>
+          <TextBlock TextWrapping="Wrap" Classes="accent" IsVisible="{Binding IsOpen}" Text="{Binding Info}"/>
           <TextBlock TextWrapping="Wrap" Text="{Binding Message}"/>
           <TextBlock TextWrapping="Wrap" Classes="muted" Text="Для замера включите пробу и поднесите микрофон к динамику. Прозвучит щелчок. Для линейного входа можно указать задержку вручную. Звук не записывается."/>
         </StackPanel>

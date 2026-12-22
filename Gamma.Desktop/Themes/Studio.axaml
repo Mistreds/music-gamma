@@ -14,5 +14,6 @@
   <SolidColorBrush x:Key="ThemePlayInkBrush" Color="#341E08"/>
   <SolidColorBrush x:Key="ThemeGlowBrush" Color="#4F382D"/>
   <SolidColorBrush x:Key="ThemeDangerBrush" Color="#FF9991"/>
+  <SolidColorBrush x:Key="ThemeMatchBrush" Color="#6ED7B3"/>
   <SolidColorBrush x:Key="ThemeSpotBrush" Color="#484F64"/>
 </ResourceDictionary>

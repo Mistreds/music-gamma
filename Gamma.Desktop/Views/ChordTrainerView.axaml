@@ -1,0 +1,202 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Gamma.Desktop.ViewModels"
+             xmlns:views="using:Gamma.Desktop.Views"
+             xmlns:theory="using:Gamma.Core.Theory"
+             x:Class="Gamma.Desktop.Views.ChordTrainerView" x:DataType="vm:ChordTrainerViewModel" x:CompileBindings="True">
+  <Grid Classes="exercise" RowDefinitions="Auto,*">
+    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="16">
+      <TextBlock Classes="title" Text="Аккорды" VerticalAlignment="Center"/>
+      <Button Grid.Column="1" Content="Теория аккордов" Command="{Binding TheoryCommand}" CommandParameter="start" VerticalAlignment="Center"/>
+      <Border Classes="segment" Grid.Column="2">
+        <StackPanel Orientation="Horizontal" Spacing="3">
+          <Button Classes="chip" Classes.selected="{Binding !Timed}" Command="{Binding ModeCommand}" CommandParameter="slow"
+                  MinWidth="135" Content="В своём темпе"/>
+          <Button Classes="chip" Classes.selected="{Binding Timed}" Command="{Binding ModeCommand}" CommandParameter="timed"
+                  MinWidth="125" Content="На скорость"/>
+        </StackPanel>
+      </Border>
+    </Grid>
+    <Grid Grid.Row="1" ColumnDefinitions="300,*" ColumnSpacing="14">
+      <Border Classes="panel" Padding="14" DataContext="{Binding Selection}" x:DataType="vm:ChordSelectionViewModel">
+        <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto" RowSpacing="10">
+          <Grid ColumnDefinitions="*,Auto" Margin="4,2">
+            <TextBlock Classes="section" Text="Набор"/>
+            <TextBlock Grid.Column="1" Classes="accent" Text="{Binding Summary}" VerticalAlignment="Center"/>
+          </Grid>
+          <Border Grid.Row="1" Classes="segment">
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="2">
+              <Button Classes="chip" Classes.selected="{Binding !Manual}" HorizontalAlignment="Stretch"
+                      Content="Категории" Command="{Binding TabCommand}" CommandParameter="groups"/>
+              <Button Grid.Column="1" Classes="chip" Classes.selected="{Binding Manual}" HorizontalAlignment="Stretch"
+                      Content="По одному" Command="{Binding TabCommand}" CommandParameter="individual"/>
+            </Grid>
+          </Border>
+          <ComboBox Grid.Row="2" HorizontalAlignment="Stretch" AutomationProperties.Name="Сложность аккордов"
+                    ItemsSource="{Binding Levels}" SelectedIndex="{Binding Level, Mode=TwoWay}"/>
+          <StackPanel Grid.Row="3" IsVisible="{Binding Manual}" Spacing="4">
+            <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Категория аккорда"
+                      ItemsSource="{Binding Groups}" SelectedIndex="{Binding GroupIndex, Mode=TwoWay}"/>
+            <TextBox PlaceholderText="Поиск по названию или типу" AutomationProperties.Name="Найти аккорд"
+                     Text="{Binding Search, Mode=TwoWay}"/>
+            <CheckBox Content="Только выбранные" IsChecked="{Binding SelectedOnly, Mode=TwoWay}"/>
+          </StackPanel>
+          <Grid Grid.Row="4">
+            <TextBlock Classes="muted" Text="Нет подходящих аккордов" IsVisible="{Binding Empty}" HorizontalAlignment="Center" Margin="0,14"/>
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+              <ItemsControl ItemsSource="{Binding Options}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ChordOption">
+                    <Grid ColumnDefinitions="34,*" Margin="0,0,6,3">
+                      <Button Classes="scale" Classes.selected="{Binding Selected}" CornerRadius="8,0,0,8"
+                              Padding="8,6" MinHeight="38" VerticalAlignment="Stretch"
+                              Command="{Binding ToggleCommand}" AutomationProperties.Name="{Binding ToggleLabel}"
+                              ToolTip.Tip="{Binding ToggleLabel}">
+                        <Border Width="17" Height="17" CornerRadius="5" VerticalAlignment="Center"
+                                BorderThickness="1.3" BorderBrush="{DynamicResource ThemeStringBrush}">
+                          <Panel>
+                            <PathIcon Width="11" Height="9" IsVisible="{Binding Selected}" Foreground="{DynamicResource ThemeAccentBrush}"
+                                      Data="M0 5 L2 3 L5 6 L11 0 L13 2 L5 10 Z"/>
+                            <Border Width="10" Height="3" IsVisible="{Binding Partial}" CornerRadius="2" Background="{DynamicResource ThemeAccentBrush}"/>
+                          </Panel>
+                        </Border>
+                      </Button>
+                      <Button Grid.Column="1" Classes="scale" Classes.selected="{Binding Selected}" CornerRadius="0,8,8,0"
+                              Padding="0,6,8,6" FontSize="13" MinHeight="38" HorizontalContentAlignment="Stretch"
+                              Command="{Binding RowCommand}" AutomationProperties.Name="{Binding Label}">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                          <StackPanel VerticalAlignment="Center" Spacing="2">
+                            <TextBlock Text="{Binding Label}" TextWrapping="Wrap"/>
+                            <TextBlock Classes="muted" FontSize="12" Text="{Binding Description}" IsVisible="{Binding HasDescription}" TextWrapping="Wrap"/>
+                          </StackPanel>
+                          <TextBlock Grid.Column="1" Classes="kicker" Text="{Binding Summary}" VerticalAlignment="Center"/>
+                        </Grid>
+                      </Button>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </Grid>
+          <Grid Grid.Row="5" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <Button Content="Выбрать все" HorizontalAlignment="Stretch" IsEnabled="{Binding !Empty}" Command="{Binding AllCommand}"/>
+            <Button Grid.Column="1" Content="Очистить" Command="{Binding ClearCommand}" ToolTip.Tip="Снять выбор во всём наборе"/>
+          </Grid>
+        </Grid>
+      </Border>
+      <Border Grid.Column="1" Classes="panel" IsVisible="{Binding !HasChord}">
+        <StackPanel Spacing="10" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="340">
+          <TextBlock Classes="section" FontSize="21" Text="Выберите аккорды" TextAlignment="Center"/>
+          <TextBlock Classes="muted" TextWrapping="Wrap" TextAlignment="Center"
+                     Text="Отметьте категории или откройте «По одному». Нажмите на название для просмотра, поставьте галочку для тренировки."/>
+        </StackPanel>
+      </Border>
+      <Grid Grid.Column="1" IsVisible="{Binding HasChord}" RowDefinitions="*,Auto" RowSpacing="12">
+        <Border Classes="panel" Padding="18,14">
+          <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+              <TextBlock Classes="muted" Text="{Binding Counter}" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="1" Classes="muted" Text="Дальше" IsVisible="{Binding HasNext}" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="2" Classes="accent" Text="{Binding Upcoming}" IsVisible="{Binding HasNext}" FontSize="20"/>
+            </Grid>
+            <Grid Grid.Row="1" ColumnDefinitions="*,1.12*" ColumnSpacing="12">
+              <StackPanel VerticalAlignment="Center" Spacing="10">
+                <Border Background="{DynamicResource ThemeSoftBrush}" CornerRadius="6" Padding="9,4" HorizontalAlignment="Left">
+                  <TextBlock Classes="accent" FontSize="12" Text="{Binding LevelText}"/>
+                </Border>
+                <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" MaxHeight="90">
+                  <TextBlock Text="{Binding Current.Symbol}" FontSize="78" FontWeight="Bold" LineHeight="90"/>
+                </Viewbox>
+                <TextBlock Classes="section" Text="{Binding Current.Name}" TextWrapping="Wrap"/>
+                <ItemsControl ItemsSource="{Binding Current.Tones}" Margin="0,4">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><WrapPanel ItemSpacing="5" LineSpacing="4"/></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="theory:ChordTone">
+                      <Border Background="{DynamicResource ThemePanel2Brush}" MinWidth="37" Padding="5,6" CornerRadius="6">
+                        <StackPanel Spacing="2">
+                          <TextBlock FontWeight="SemiBold" FontSize="16" Text="{Binding Name}" HorizontalAlignment="Center"/>
+                          <TextBlock Classes="kicker" Text="{Binding Degree}" HorizontalAlignment="Center"/>
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Classes="muted" Text="{Binding GripTip}" TextWrapping="Wrap"/>
+                <WrapPanel ItemSpacing="6" LineSpacing="4">
+                <Button Command="{Binding PreviewCommand}" IsEnabled="{Binding !Checking}" AutomationProperties.Name="Послушать аккорд" Padding="9,7">
+                  <StackPanel Orientation="Horizontal" Spacing="9">
+                    <PathIcon Width="15" Height="15" Data="M1 7H6L13 1V23L6 17H1Z M16 6Q23 12 16 18L15 16Q20 12 15 8Z M19 2Q29 12 19 22L18 20Q26 12 18 4Z"/>
+                    <TextBlock Text="Послушать"/>
+                  </StackPanel>
+                </Button>
+                <Button Content="Разобрать" Padding="9,7" Command="{Binding TheoryCommand}" CommandParameter="current"/>
+                </WrapPanel>
+              </StackPanel>
+              <Border Grid.Column="1" Background="{DynamicResource ThemeBgBrush}" CornerRadius="12" Padding="2,6" MaxHeight="450">
+                <views:ChordDiagram Chord="{Binding Current}" Target="{Binding Target}" Result="{Binding Result}"
+                                    AutomationProperties.Name="{Binding Frets}"/>
+              </Border>
+            </Grid>
+            <StackPanel Grid.Row="2" Spacing="4" Margin="0,4,0,0">
+              <TextBlock IsVisible="{Binding !Strumming}" Classes="muted" TextWrapping="Wrap" Text="○  открытая струна      ×  не играть      Внизу — ноты и лады"/>
+              <TextBlock IsVisible="{Binding Strumming}" Classes="muted" TextWrapping="Wrap" Text="✓  нота слышна      !  проверьте струну      ?  нота неясна"/>
+              <TextBlock Classes="muted" TextWrapping="Wrap" Text="1  указательный      2  средний      3  безымянный      4  мизинец"/>
+            </StackPanel>
+          </Grid>
+        </Border>
+        <Border Grid.Row="1" Classes="panel" Padding="16,12">
+          <StackPanel Spacing="9">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" IsVisible="{Binding HasFeedback}">
+              <TextBlock Classes="accent" Text="{Binding Feedback}" TextWrapping="Wrap"/>
+              <ProgressBar Grid.Column="1" IsVisible="{Binding Checking}" Width="72" MinWidth="0" Height="6" VerticalAlignment="Center"
+                           Maximum="100" Value="{Binding Input.Level, Mode=OneWay}" Foreground="{DynamicResource ThemeMatchBrush}"
+                           Background="{DynamicResource ThemeLineBrush}" AutomationProperties.Name="Уровень гитарного входа"/>
+            </Grid>
+            <Grid IsVisible="{Binding Inspecting}" ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding InspectionHint}" VerticalAlignment="Center"/>
+              <Button Grid.Column="1" Content="{Binding CloseInspectionText}" Command="{Binding CloseInspectionCommand}"
+                      ToolTip.Tip="Закрыть просмотр (Esc)"/>
+            </Grid>
+            <Panel IsVisible="{Binding !Inspecting}">
+              <Grid IsVisible="{Binding !Timed}" RowDefinitions="Auto,Auto" RowSpacing="8">
+                <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding !Checking}"
+                           Text="Включите проверку через аудиовход или листайте карточки клавишей →."/>
+                <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding ByString}"
+                           Text="Играйте по одной струне от толстой к тонкой. Глушите предыдущую."/>
+                <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding Strumming}"
+                           Text="Номер струны — подсказка по звуку. Для уточнения нажмите «По струнам»."/>
+                <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
+                  <Button Content="{Binding StrumText}" Classes.selected="{Binding Strumming}" Command="{Binding StrumCommand}"
+                          ToolTip.Tip="Проверять все ноты аккорда через выбранный гитарный вход"/>
+                  <Button Grid.Column="1" Content="{Binding CheckText}" Classes.selected="{Binding ByString}" Command="{Binding CheckCommand}"/>
+                  <Button Grid.Column="3" Classes="primary" MinWidth="126" Content="Следующий" Command="{Binding AdvanceCommand}"/>
+                </Grid>
+              </Grid>
+              <Grid IsVisible="{Binding Timed}" RowDefinitions="Auto,Auto" RowSpacing="9">
+                <Grid ColumnDefinitions="*,66" ColumnSpacing="12">
+                  <ProgressBar Height="7" VerticalAlignment="Center" Maximum="{Binding Seconds}" Value="{Binding Remaining, Mode=OneWay}"
+                               Foreground="{DynamicResource ThemePlayBrush}" Background="{DynamicResource ThemeLineBrush}"/>
+                  <TextBlock Grid.Column="1" FontSize="18" FontWeight="SemiBold" Text="{Binding Countdown}" HorizontalAlignment="Right"/>
+                </Grid>
+                <Grid Grid.Row="1" ColumnDefinitions="Auto,*,92,Auto,Auto,Auto" ColumnSpacing="8">
+                  <Button Content="{Binding StrumText}" Classes.selected="{Binding Strumming}" Command="{Binding StrumCommand}"
+                          ToolTip.Tip="Проверять аккорд через аудиовход. Карточки сменяются по таймеру."/>
+                  <NumericUpDown Grid.Column="2" Minimum="1" Maximum="30" Value="{Binding Seconds, Mode=TwoWay}" FormatString="0"
+                                 IsEnabled="{Binding !Running}" AutomationProperties.Name="Секунд на аккорд"/>
+                  <TextBlock Grid.Column="3" Text="сек." Classes="muted" VerticalAlignment="Center"/>
+                  <Button Grid.Column="4" Content="Дальше" Command="{Binding AdvanceCommand}"/>
+                  <Button Grid.Column="5" Classes="primary" MinWidth="116" Content="{Binding TimerText}" Command="{Binding TimerCommand}"/>
+                </Grid>
+              </Grid>
+            </Panel>
+          </StackPanel>
+        </Border>
+      </Grid>
+    </Grid>
+  </Grid>
+</UserControl>
