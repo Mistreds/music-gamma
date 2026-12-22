@@ -109,3 +109,7 @@ dotnet test Gamma.Tests/Gamma.Tests.csproj -c Release --no-build --filter "Fully
 ```
 
 Нашёл ошибку в аппликатуре? [Открой issue](https://github.com/Mistreds/music-gamma/issues/new) и укажи тонику, гамму, позицию, струну и лад. Так пример можно будет сразу воспроизвести на грифе.
+
+## Лицензия
+
+Gamma распространяется на условиях [GNU General Public License версии 3](LICENSE) (`GPL-3.0-only`).
