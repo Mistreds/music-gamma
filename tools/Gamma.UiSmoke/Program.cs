@@ -85,7 +85,7 @@ if (args is ["--asio-input" or "--asio-duplex", var driver, var number])
     return;
 }
 
-// No desktop lifetime or DatabaseLocator. All edits, settings and history are in memory.
+// No desktop lifetime. All edits, settings and history are in memory.
 AppBuilder.Configure<Gamma.Desktop.App>()
     .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
     .UseSkia().WithInterFont().UseReactiveUI(_ => { }).SetupWithoutStarting();
@@ -137,6 +137,25 @@ void Start()
 {
     vm.Player.TogglePlayPause();
     Until(() => vm.Player.IsPlaying, "Старт");
+}
+
+void CheckExportLocations()
+{
+    var temp = Directory.CreateTempSubdirectory("griffin-export-");
+    try
+    {
+        var app = temp.CreateSubdirectory("portable").FullName;
+        var path = DatabaseLocator.SeedSqlFile(app);
+        Check(path == Path.Combine(app, "seed.sql") && DatabaseLocator.Resolve(app) == Path.Combine(app, "gamma.db"),
+            "Переносимая сборка хранит базу и экспорт рядом с EXE");
+        Wait(gateway.WriteAsync((s, ct) => s.ExportSeedAsync(path, ct), CancellationToken.None));
+        Check(File.ReadAllText(path).Contains("minor-pentatonic"), "Экспорт вне дерева решения");
+        File.WriteAllText(Path.Combine(temp.FullName, "Gamma.sln"), "");
+        var data = Path.Combine(temp.FullName, "Data");
+        Check(DatabaseLocator.SeedSqlFile(app) == Path.Combine(data, "seed.sql") &&
+            DatabaseLocator.Resolve(app) == Path.Combine(data, "gamma.db"), "База и экспорт внутри решения остаются в Data");
+    }
+    finally { temp.Delete(true); }
 }
 
 void CheckPrograms()
@@ -961,6 +980,7 @@ try
     Check(vm.Workspace.Current is { Midi: 57, StringIndex: 3, Fret: 7 } &&
         vm.Workspace.Fretboard.Rows[3].Cells[7].IsActive && vm.Workspace.Tab.Columns[5].IsCurrent, "A3 · шаг 6");
     Render("studio");
+    CheckExportLocations();
     CheckThemes();
     vm.Navigate("library");
     vm.Navigate("practice");

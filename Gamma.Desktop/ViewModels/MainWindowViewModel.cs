@@ -633,7 +633,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IAsyncDisposabl
         try
         {
             await gateway.WriteAsync(
-                (session, token) => session.ExportSeedAsync(GammaPaths.SeedSqlFile, token),
+                (session, token) => session.ExportSeedAsync(DatabaseLocator.SeedSqlFile(), token),
                 CancellationToken.None).ConfigureAwait(false);
             UiThread.Run(() => ExportStatus = "seed.sql записан.");
         }
