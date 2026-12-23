@@ -1,3 +1,5 @@
+using Gamma.Core.Audio;
+
 namespace Gamma.Audio.Scheduling;
 
 public readonly record struct ScheduledHit(int Index, double TimeSeconds, int Midi, bool Click, bool Accent,
@@ -7,12 +9,14 @@ public readonly record struct ScheduledHit(int Index, double TimeSeconds, int Mi
 }
 
 /// <summary>
-/// Eighth-note clock from the React player: step = 60/bpm/2, 0.18s lookahead, quarter or eighth clicks, accent every 8 steps.
+/// One eighth per step. With the metronome on, every pass starts on beat one of a 4/4 bar.
 /// </summary>
 public sealed class TabScheduler
 {
     public const double LookaheadSeconds = 0.18;
     public const double LeadInSeconds = 0.06;
+    private const int StepsPerBeat = 2;
+    private const int StepsPerBar = 4 * StepsPerBeat;
 
     private double nextTime;
     private long ordinal;
@@ -22,6 +26,7 @@ public sealed class TabScheduler
     public int PauseBars { get; set; }
     public bool MetronomeEighths { get; set; }
     public double? NextLapBpm { get; set; }
+    public TempoRamp? Ramp { get; set; }
 
     public double NextTime => nextTime;
 
@@ -44,7 +49,7 @@ public sealed class TabScheduler
             var tempo = Bpm;
             if (tempo < 1)
                 tempo = 1;
-            return 60d / tempo / 2d;
+            return 60d / tempo / StepsPerBeat;
         }
     }
 
@@ -102,7 +107,7 @@ public sealed class TabScheduler
                     return;
                 }
 
-                if (restStep < PauseBars * 8)
+                if (restStep < PauseBars * StepsPerBar)
                 {
                     restStep++;
                     index = Index;
@@ -121,8 +126,17 @@ public sealed class TabScheduler
             }
 
             Index = index;
-            var click = Metronome && (MetronomeEighths || ordinal % 2 == 0);
-            into.Add(new ScheduledHit(index, nextTime, notes[index], click, ordinal % 8 == 0, ordinal, lap, Bpm, restStep));
+            // Derive the bar from the audible position so resuming after lookahead
+            // cannot apply an increase twice. Count-in and silent breaks do not count.
+            if (Ramp != null)
+            {
+                var barsPerLap = (notes.Length + StepsPerBar - 1) / StepsPerBar;
+                Bpm = Ramp.BpmAt((long)lap * barsPerLap + index / StepsPerBar);
+            }
+            // Each pass and each explicit break start on beat one, even after a partial bar.
+            var stepInBar = (restStep == 0 ? index : restStep - 1) % StepsPerBar;
+            var click = Metronome && (MetronomeEighths || stepInBar % StepsPerBeat == 0);
+            into.Add(new ScheduledHit(index, nextTime, notes[index], click, stepInBar == 0, ordinal, lap, Bpm, restStep));
             ordinal++;
             nextTime += StepSeconds;
         }

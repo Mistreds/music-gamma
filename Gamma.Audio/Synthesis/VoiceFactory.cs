@@ -39,25 +39,30 @@ public static class VoiceFactory
         int sampleRate,
         double timeOrigin = 0)
     {
-        var voices = new List<SynthVoice>(soundIds.Count);
+        var count = soundIds.Count(IsClickId);
+        if (count == 0)
+            return [];
+
+        // Simultaneous attacks can reinforce each other. Leave more headroom than 1/sqrt(n).
+        var peak = (accent ? 1d : 0.7d) / Math.Pow(count, 2d / 3d);
+        var start = ToSample(timeSeconds - timeOrigin, sampleRate);
+        var voices = new List<SynthVoice>(count);
         foreach (var id in soundIds)
         {
-            if (CreateClick(id, timeSeconds - timeOrigin, accent, sampleRate) is { } voice)
+            if (CreateClick(id, start, accent, sampleRate, peak) is { } voice)
                 voices.Add(voice);
         }
 
         return voices;
     }
 
-    private static SynthVoice? CreateClick(string id, double timeSeconds, bool accent, int sampleRate)
+    private static SynthVoice? CreateClick(string id, long start, bool accent, int sampleRate, double peak)
     {
-        var peak = accent ? 1d : 0.62d;
-        var start = ToSample(timeSeconds, sampleRate);
         return id switch
         {
-            "click" => Oscillator(start, sampleRate, accent ? 1400 : 980, peak * 0.11d, 0.045d, 0.05d, square: true),
-            "beep" => Oscillator(start, sampleRate, accent ? 1660 : 1240, peak * 0.16d, 0.08d, 0.09d, sine: true),
-            "tick" => Oscillator(start, sampleRate, accent ? 2100 : 1680, peak * 0.09d, 0.03d, 0.035d, triangle: true),
+            "click" => Oscillator(start, sampleRate, accent ? 1400 : 980, peak * 0.45d, 0.045d, 0.05d, square: true),
+            "beep" => Oscillator(start, sampleRate, accent ? 1660 : 1240, peak * 0.5d, 0.05d, 0.06d, sine: true),
+            "tick" => Oscillator(start, sampleRate, accent ? 2100 : 1680, peak * 0.7d, 0.03d, 0.035d, triangle: true),
             "wood" => Wood(start, sampleRate, accent, peak),
             "rim" => Rim(start, sampleRate, peak),
             "cowbell" => Cowbell(start, sampleRate, accent, peak),
@@ -99,8 +104,9 @@ public static class VoiceFactory
             LengthSamples = Math.Max(1, Samples(0.08d, sampleRate)),
             SampleRate = sampleRate,
             IsClick = true,
-            DecaySeconds = 0.07d,
-            PeakGain = peak * 0.28d,
+            DecaySeconds = 0.055d,
+            // The narrow band-pass attenuates the triangle's fundamental.
+            PeakGain = peak * 3.25d,
             DurationSeconds = 0.08d,
             TriHz = accent ? 420d : 310d,
             MixTri = 1,
@@ -113,12 +119,12 @@ public static class VoiceFactory
         new()
         {
             StartSample = start,
-            LengthSamples = Math.Max(1, Samples(0.04d, sampleRate)),
+            LengthSamples = Math.Max(1, Samples(0.06d, sampleRate)),
             SampleRate = sampleRate,
             IsClick = true,
-            DecaySeconds = 0.04d,
-            PeakGain = peak * 0.22d,
-            DurationSeconds = 0.04d,
+            DecaySeconds = 0.06d,
+            PeakGain = peak * 0.55d,
+            DurationSeconds = 0.06d,
             Noise = true,
             Filter = BiquadMode.HighPass,
             FilterHz0 = 1800,
@@ -133,7 +139,7 @@ public static class VoiceFactory
             SampleRate = sampleRate,
             IsClick = true,
             DecaySeconds = 0.12d,
-            PeakGain = peak * 0.07d,
+            PeakGain = peak * 0.17d,
             DurationSeconds = 0.13d,
             SquareHz = accent ? 540d : 470d,
             Square2Hz = accent ? 800d : 705d,

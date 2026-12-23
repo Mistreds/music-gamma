@@ -35,6 +35,8 @@ public interface IGuitarAudioEngine : IRhythmPlayback
 
     void PreviewClick(string soundId);
 
+    void PreviewMetronome();
+
     void BeginSequence(IReadOnlyList<int> midiNotes, double bpm, bool loop, bool resume, PlaybackOptions options = default);
 
     void SetTempo(double bpm);

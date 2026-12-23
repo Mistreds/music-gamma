@@ -7,6 +7,8 @@ namespace Gamma.Tests.Audio;
 
 public sealed class PlaybackEngineTests
 {
+    private static readonly string[] ClickIds = ["click", "wood", "beep", "rim", "cowbell", "tick"];
+
     [Fact]
     public void Midi69IsConcertA()
     {
@@ -28,15 +30,42 @@ public sealed class PlaybackEngineTests
     }
 
     [Fact]
-    public void SixClickTimbresAreAudibleAndDistinct()
+    public void OrdinaryBeatsKeepUpWithGuitarAndAccentsStandOut()
     {
-        string[] ids = ["click", "wood", "beep", "rim", "cowbell", "tick"];
-        var rendered = ids.Select(id => RenderClicks([id], accent: true)).ToArray();
-        foreach (var buffer in rendered)
-            Assert.True(Peak(buffer) > 0.01d);
+        // Compare the first 50 ms, including the guitar's attack and the click's decay.
+        const int attack = LiveMixer.SampleRate / 20;
+        var mixer = new LiveMixer();
+        mixer.Enqueue(VoiceFactory.Guitar(45, 0, 0.4, LiveMixer.SampleRate));
+        var guitar = Rms(mixer.RenderSeconds(0.05));
+        foreach (var id in ClickIds)
+        {
+            var beat = Rms(RenderClicks([id], accent: false).AsSpan(0, attack));
+            var accent = Rms(RenderClicks([id], accent: true).AsSpan(0, attack));
+            Assert.True(beat >= guitar * 0.6, $"{id}: beat {beat}, guitar {guitar}");
+            Assert.True(accent > beat * 1.2, $"{id}: accent {accent}, beat {beat}");
+        }
+    }
 
+    [Fact]
+    public void SixClickTimbresAreDistinct()
+    {
+        var rendered = ClickIds.Select(id => RenderClicks([id], accent: true)).ToArray();
         for (var i = 1; i < rendered.Length; i++)
             Assert.True(Distance(rendered[0], rendered[i]) > 0.5d);
+    }
+
+    [Fact]
+    public void LayeredAccentsLeaveHeadroomWithGuitarAtFullVolume()
+    {
+        for (var mask = 1; mask < 1 << ClickIds.Length; mask++)
+        {
+            var ids = ClickIds.Where((_, i) => (mask & 1 << i) != 0).ToArray();
+            var mixer = new LiveMixer { MusicVolume = 1, ClickVolume = 1 };
+            mixer.Enqueue(VoiceFactory.Guitar(45, 0, 0.4, LiveMixer.SampleRate));
+            foreach (var voice in VoiceFactory.Clicks(ids, 0, true, LiveMixer.SampleRate))
+                mixer.Enqueue(voice);
+            Assert.True(Peak(mixer.RenderSeconds(0.14)) < 0.95, string.Join(",", ids));
+        }
     }
 
     [Fact]
@@ -115,7 +144,7 @@ public sealed class PlaybackEngineTests
     [Fact]
     public void SchedulerLoopsOrStopsAndPauseHoldsTheIndex()
     {
-        var scheduler = new TabScheduler { Bpm = 200, Loop = true, Metronome = true };
+        var scheduler = new TabScheduler { Bpm = 200, Loop = true };
         int[] notes = [40, 41];
         scheduler.Begin(0, resume: false);
         var hits = new List<ScheduledHit>();
@@ -127,8 +156,7 @@ public sealed class PlaybackEngineTests
         }
 
         Assert.Equal([0, 1, 0, 1], hits.Take(4).Select(hit => hit.Index).ToArray());
-        Assert.True(hits[2].Click);
-        Assert.False(hits[2].Accent);
+        Assert.DoesNotContain(hits, hit => hit.IsRest || hit.Click);
 
         var paused = hits.Count;
         scheduler.Pause();
@@ -141,6 +169,7 @@ public sealed class PlaybackEngineTests
         Assert.Equal(0, hits[^1].Index);
 
         scheduler.Loop = false;
+        scheduler.Metronome = true;
         scheduler.Stop();
         scheduler.Begin(0, resume: false);
         hits.Clear();
@@ -178,11 +207,13 @@ public sealed class PlaybackEngineTests
         Assert.Equal(60, Assert.Single(hits).Midi);
         Assert.True(hits[0].Click);
         scheduler.Collect(3.2, notes, hits);
+        Assert.False(hits[1].IsRest);
         Assert.Equal(0, hits[1].Index);
-        Assert.False(hits[1].Click);
-        Assert.False(hits[1].Accent);
+        Assert.True(hits[1].Click && hits[1].Accent);
         scheduler.Collect(3.5, notes, hits);
-        Assert.True(hits[2].Accent);
+        Assert.Equal(1, hits[2].Index);
+        Assert.False(hits[2].Click);
+        Assert.False(hits[2].Accent);
     }
 
     [Theory]
@@ -190,8 +221,11 @@ public sealed class PlaybackEngineTests
     [InlineData(2)]
     [InlineData(5)]
     [InlineData(7)]
+    [InlineData(8)]
     [InlineData(23)]
-    public void PulseIsIndependentOfPhraseLength(int length)
+    [InlineData(24)]
+    [InlineData(36)]
+    public void EveryPassStartsImmediatelyOnBeatOneOfFourFour(int length)
     {
         var clock = new TabScheduler { Loop = true, Metronome = true, Bpm = 120 };
         clock.Begin(0, false);
@@ -200,12 +234,35 @@ public sealed class PlaybackEngineTests
         Assert.Equal(48, hits.Count);
         for (int i = 0; i < hits.Count; i++)
         {
+            int step = i % length;
+            Assert.Equal(i, hits[i].Ordinal);
             Assert.Equal(i / length, hits[i].Lap);
-            Assert.Equal(i % length, hits[i].Index);
-            Assert.Equal(i % 2 == 0, hits[i].Click);
-            Assert.Equal(i % 8 == 0, hits[i].Accent);
+            Assert.False(hits[i].IsRest);
+            Assert.Equal(step, hits[i].Index);
+            Assert.Equal(step % 2 == 0, hits[i].Click);
+            Assert.Equal(step % 8 == 0, hits[i].Accent);
             Assert.Equal(12000 * i, Math.Round((hits[i].TimeSeconds - hits[0].TimeSeconds) * 48000));
         }
+    }
+
+    [Fact]
+    public void SwitchingMetronomeOnMidPassAccentsTheNextStart()
+    {
+        int[] phrase = [45, 48, 45];
+        var clock = new TabScheduler { Loop = true, Bpm = 120 };
+        var hits = new List<ScheduledHit>();
+        clock.Begin(0, false);
+        clock.Collect(0.75, phrase, hits);
+        Assert.Equal(1, hits[3].Lap);
+        Assert.Equal(0, hits[3].Index);
+        Assert.DoesNotContain(hits, hit => hit.Click || hit.IsRest);
+
+        clock.Metronome = true;
+        clock.Collect(1.5, phrase, hits);
+        var first = hits.Single(hit => hit.Lap == 2 && hit.Index == 0 && !hit.IsRest);
+        Assert.True(first.Click && first.Accent);
+        Assert.Equal(45, first.Midi);
+        Assert.Equal(phrase, hits.Where(hit => hit.Lap == 1 && !hit.IsRest).Select(hit => hit.Midi));
     }
 
     [Fact]
@@ -236,7 +293,8 @@ public sealed class PlaybackEngineTests
         clock.Collect(2.2, notes, hits);
         Assert.Equal(9, hits.Count);
         Assert.All(hits, hit => Assert.True(hit.Click));
-        Assert.Equal([0L, 8L], hits.Where(h => h.Accent).Select(h => h.Ordinal));
+        Assert.Equal([0L, 3L, 6L], hits.Where(h => h.Accent).Select(h => h.Ordinal));
+        Assert.DoesNotContain(hits, hit => hit.IsRest);
         Assert.Equal(0, hits[3].Index);
         Assert.Equal(0.25, hits[4].TimeSeconds - hits[3].TimeSeconds, 8);
     }
@@ -255,11 +313,16 @@ public sealed class PlaybackEngineTests
         var notes = hits.Where(h => !h.IsRest).ToArray();
         Assert.Equal([0, 1, 2, 0], notes.Select(h => h.Index));
         Assert.Equal(0.25 + 2 * bars, notes[3].TimeSeconds - notes[2].TimeSeconds, 8);
+        Assert.True(notes[3].Click && notes[3].Accent);
         Assert.Equal(1, notes[3].Lap);
         Assert.Equal(100, notes[3].Bpm);
-        Assert.Equal(8 * bars, hits.Count(h => h.IsRest));
-        Assert.Equal((eighths ? 8 : 4) * bars, hits.Count(h => h.IsRest && h.Click));
-        Assert.Equal(bars, hits.Count(h => h.IsRest && h.Accent));
+        var rest = hits.Where(h => h.IsRest).ToArray();
+        Assert.Equal(8 * bars, rest.Length);
+        for (int i = 0; i < rest.Length; i++)
+        {
+            Assert.Equal(eighths || i % 2 == 0, rest[i].Click);
+            Assert.Equal(i % 8 == 0, rest[i].Accent);
+        }
     }
 
     [Fact]
@@ -298,7 +361,7 @@ public sealed class PlaybackEngineTests
 
     private static float[] RenderClicks(IReadOnlyList<string> ids, bool accent)
     {
-        var mixer = new LiveMixer { MusicVolume = 1, ClickVolume = 1 };
+        var mixer = new LiveMixer();
         foreach (var voice in VoiceFactory.Clicks(ids, 0, accent, LiveMixer.SampleRate))
             mixer.Enqueue(voice);
         return mixer.RenderSeconds(0.14);

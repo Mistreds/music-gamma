@@ -7,22 +7,17 @@ using Gamma.Core.Audio;
 namespace Gamma.Audio;
 
 /// <summary>
-/// Cross-platform guitar and metronome engine. SoundFlow's MiniAudio backend plays PCM on Windows and Linux.
+/// Guitar and metronome engine with system output or optional ASIO on Windows.
 /// One scheduler owns tab timing so the UI does not also pluck the same notes.
 /// </summary>
-public sealed partial class GuitarAudioEngine : IGuitarAudioEngine, IDisposable
+public sealed partial class GuitarAudioEngine : IGuitarAudioEngine, IAudioDevices, IDisposable
 {
     private readonly LiveMixer mixer = new();
     private readonly TabScheduler scheduler = new();
     private readonly object transportGate = new();
-    private readonly object deviceGate = new();
-    private readonly Stopwatch fallback = Stopwatch.StartNew();
-    private readonly ManualResetEventSlim deviceReady = new(false);
     private int[] sequence = [];
     private string[] clickIds = ["click"];
     private CancellationTokenSource? runCts;
-    private MiniAudioOutput? output;
-    private double deviceOriginSeconds;
     private int audibleIndex = -1;
     private long audibleOrdinal = -1;
     private int audibleLap;
@@ -34,11 +29,7 @@ public sealed partial class GuitarAudioEngine : IGuitarAudioEngine, IDisposable
         lock (transportGate) scheduler.NextLapBpm = bpm;
     }
     private int runGeneration;
-    private int outputState;
-    private int deviceInitStarted;
     private int disposed;
-
-    public bool OutputAvailable => Volatile.Read(ref outputState) == 1;
 
     public int CurrentIndex
     {
@@ -50,19 +41,6 @@ public sealed partial class GuitarAudioEngine : IGuitarAudioEngine, IDisposable
     }
 
     public event Action<int>? IndexChanged;
-
-    public async ValueTask StartAsync(CancellationToken cancellationToken = default)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        if (Volatile.Read(ref outputState) != 0)
-            return;
-
-        await Task.Run(() =>
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            EnsureDevice();
-        }, cancellationToken).ConfigureAwait(false);
-    }
 
     public ValueTask PauseAsync(CancellationToken cancellationToken = default)
     {
@@ -109,8 +87,8 @@ public sealed partial class GuitarAudioEngine : IGuitarAudioEngine, IDisposable
 
     public void Pluck(int midi, double durationSeconds)
     {
-        EnsureDevice();
-        mixer.Enqueue(VoiceFactory.Guitar(midi, Now + 0.01d, durationSeconds, LiveMixer.SampleRate, ClockOrigin));
+        if (!EnsureDevice()) return;
+        mixer.Enqueue(VoiceFactory.Guitar(midi, Now + 0.01d, durationSeconds, SampleRate, ClockOrigin));
     }
 
     public void Click(bool accent)
@@ -122,7 +100,7 @@ public sealed partial class GuitarAudioEngine : IGuitarAudioEngine, IDisposable
         if (!enabled)
             return;
 
-        EnsureDevice();
+        if (!EnsureDevice()) return;
         EnqueueClicks(Now + 0.01d, accent);
     }
 
@@ -132,9 +110,15 @@ public sealed partial class GuitarAudioEngine : IGuitarAudioEngine, IDisposable
         if (!VoiceFactory.IsClickId(soundId))
             return;
 
-        EnsureDevice();
-        foreach (var voice in VoiceFactory.Clicks([soundId], Now + 0.01d, accent: true, LiveMixer.SampleRate, ClockOrigin))
+        if (!EnsureDevice()) return;
+        foreach (var voice in VoiceFactory.Clicks([soundId], Now + 0.01d, accent: true, SampleRate, ClockOrigin))
             mixer.Enqueue(voice);
+    }
+
+    public void PreviewMetronome()
+    {
+        if (!EnsureDevice()) return;
+        EnqueueClicks(Now + 0.01d, accent: false);
     }
 
     public void BeginSequence(IReadOnlyList<int> midiNotes, double bpm, bool loop, bool resume, PlaybackOptions options = default)
@@ -151,6 +135,7 @@ public sealed partial class GuitarAudioEngine : IGuitarAudioEngine, IDisposable
             generation = Volatile.Read(ref runGeneration);
             Volatile.Write(ref sequence, midiNotes.Count == 0 ? [] : midiNotes.ToArray());
             scheduler.Bpm = bpm;
+            scheduler.Ramp = options.Ramp;
             scheduler.Loop = loop;
             if (midiNotes.Count == 0)
             {
@@ -199,15 +184,12 @@ public sealed partial class GuitarAudioEngine : IGuitarAudioEngine, IDisposable
             return;
 
         StopTransport(clearVoices: true, notify: false);
-        if (Volatile.Read(ref deviceInitStarted) == 1)
-            deviceReady.Wait(TimeSpan.FromMilliseconds(250));
         lock (deviceGate)
         {
-            output?.Dispose();
-            output = null;
+            CloseOutput();
+            inputStream?.Dispose();
+            inputStream = null;
         }
-
-        deviceReady.Dispose();
     }
 
     private void Pause()
@@ -254,11 +236,11 @@ public sealed partial class GuitarAudioEngine : IGuitarAudioEngine, IDisposable
             var now = Now;
             batch.Clear();
             scheduler.Collect(now, sequence, batch);
-            var duration = Math.Min(scheduler.StepSeconds * 1.6d, 0.9d);
             foreach (var hit in batch)
             {
-                if (!muteExample && !hit.IsRest)
-                    mixer.Enqueue(VoiceFactory.Guitar(hit.Midi, hit.TimeSeconds, duration, LiveMixer.SampleRate, ClockOrigin));
+                var duration = Math.Min(30d / hit.Bpm * 1.6d, 0.9d);
+                if (OutputAvailable && !muteExample && !hit.IsRest)
+                    mixer.Enqueue(VoiceFactory.Guitar(hit.Midi, hit.TimeSeconds, duration, SampleRate, ClockOrigin));
                 if (hit.Click)
                     EnqueueClicks(hit.TimeSeconds, hit.Accent);
                 pending.Enqueue(hit);
@@ -274,7 +256,7 @@ public sealed partial class GuitarAudioEngine : IGuitarAudioEngine, IDisposable
                 audibleRestStep = hit.RestStep;
                 var timestamp = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency + hit.TimeSeconds - now;
                 Pulse?.Invoke(new(generation, hit.Ordinal, hit.Lap, hit.IsRest ? -1 : audibleIndex,
-                    (long)Math.Round((hit.TimeSeconds - ClockOrigin) * LiveMixer.SampleRate), timestamp, hit.Bpm, OutputAvailable));
+                    (long)Math.Round((hit.TimeSeconds - ClockOrigin) * SampleRate), timestamp, hit.Bpm, OutputAvailable));
                 if (!hit.IsRest) RaiseIndex(audibleIndex);
                 if (generation != runGeneration)
                     return true;
@@ -290,8 +272,9 @@ public sealed partial class GuitarAudioEngine : IGuitarAudioEngine, IDisposable
 
     private void EnqueueClicks(double timeSeconds, bool accent)
     {
+        if (!OutputAvailable) return;
         var ids = Volatile.Read(ref clickIds);
-        foreach (var voice in VoiceFactory.Clicks(ids, timeSeconds, accent, LiveMixer.SampleRate, ClockOrigin))
+        foreach (var voice in VoiceFactory.Clicks(ids, timeSeconds, accent, SampleRate, ClockOrigin))
             mixer.Enqueue(voice);
     }
 
@@ -316,72 +299,6 @@ public sealed partial class GuitarAudioEngine : IGuitarAudioEngine, IDisposable
         runCts?.Dispose();
         runCts = null;
     }
-
-    private void EnsureDevice()
-    {
-        if (Volatile.Read(ref outputState) != 0 || Volatile.Read(ref disposed) == 1)
-            return;
-
-        if (Interlocked.CompareExchange(ref deviceInitStarted, 1, 0) == 0)
-        {
-            var thread = new Thread(InitializeDevice)
-            {
-                IsBackground = true,
-                Name = "GammaAudioInit",
-            };
-            thread.Start();
-        }
-
-        deviceReady.Wait(TimeSpan.FromSeconds(2));
-    }
-
-    private void InitializeDevice()
-    {
-        MiniAudioOutput? device = null;
-        try
-        {
-            device = MiniAudioOutput.Start(mixer);
-            lock (deviceGate)
-            {
-                if (Volatile.Read(ref disposed) == 1)
-                {
-                    device.Dispose();
-                    device = null;
-                    Volatile.Write(ref outputState, -1);
-                    return;
-                }
-
-                mixer.Clear();
-                deviceOriginSeconds = fallback.Elapsed.TotalSeconds;
-                output = device;
-                device = null;
-                Volatile.Write(ref outputState, 1);
-            }
-        }
-        catch (Exception)
-        {
-            device?.Dispose();
-            if (Volatile.Read(ref outputState) == 0)
-                Volatile.Write(ref outputState, -1);
-        }
-        finally
-        {
-            try
-            {
-                deviceReady.Set();
-            }
-            catch (ObjectDisposedException)
-            {
-            }
-        }
-    }
-
-    private double ClockOrigin => Volatile.Read(ref outputState) == 1 ? deviceOriginSeconds : 0d;
-
-    private double Now =>
-        Volatile.Read(ref outputState) == 1
-            ? deviceOriginSeconds + (mixer.Rendered / (double)LiveMixer.SampleRate)
-            : fallback.Elapsed.TotalSeconds;
 
     private void RaiseIndex(int index) => IndexChanged?.Invoke(index);
 }

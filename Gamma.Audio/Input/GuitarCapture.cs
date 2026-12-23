@@ -21,16 +21,15 @@ public interface IGuitarCapture : IDisposable
     void Start(string name, int inputChannel);
 }
 
-public sealed class GuitarCapture(bool asio = false) : IGuitarCapture
+public sealed class GuitarCapture(bool asio = false, GuitarAudioEngine? playback = null) : IGuitarCapture
 {
     private CaptureBuffer buffer = null!;
     private readonly RhythmDetector rhythm = new();
     private readonly NoteDetector detector = new();
     private MiniAudioEngine? engine;
-    private AsioInput? driver;
+    private AsioStream? driver;
     private AudioCaptureDevice? device;
     private int channel, overflow, disposed;
-    private string? fault;
     private Thread? worker;
 
     public string Info { get; private set; } = "";
@@ -48,9 +47,9 @@ public sealed class GuitarCapture(bool asio = false) : IGuitarCapture
         return audio.CaptureDevices.Select(d => d.Name).Distinct().ToArray();
     }
 
-    public static string[] AsioDrivers() => OperatingSystem.IsWindows() ? AsioInput.Drivers() : [];
+    public static string[] AsioDrivers() => OperatingSystem.IsWindows() ? NAudio.Wave.AsioDevice.GetDriverNames() : [];
     public static string[] AsioChannels(string driver) =>
-        OperatingSystem.IsWindows() ? AsioInput.Channels(driver) : [];
+        OperatingSystem.IsWindows() ? AsioStream.Probe(driver).Inputs : [];
 
     public void Start(string name, int inputChannel)
     {
@@ -58,31 +57,11 @@ public sealed class GuitarCapture(bool asio = false) : IGuitarCapture
         if (device != null || driver != null) throw new InvalidOperationException("Вход уже открыт.");
         if (asio)
         {
-            if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("ASIO доступен в Windows.");
-            var ready = new TaskCompletionSource();
-            worker = AsioInput.StartThread(() =>
-            {
-                try
-                {
-                    if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
-                    using var input = new AsioInput(name, inputChannel, reason => Volatile.Write(ref fault, reason));
-                    driver = input;
-                    buffer = input.Buffer;
-                    Info = input.Info;
-                    input.Start();
-                    ready.SetResult();
-                    Consume();
-                }
-                catch (Exception ex)
-                {
-                    if (!ready.TrySetException(ex) && Volatile.Read(ref disposed) == 0)
-                        Fault?.Invoke("Сбой ASIO. " + ex.Message);
-                }
-            });
-            ready.Task.GetAwaiter().GetResult();
-            return;
+            driver = playback?.OpenInput(name, inputChannel) ?? new AsioStream(name, inputChannel);
+            buffer = driver.Input!;
+            Info = driver.InputInfo;
         }
-        StartSystem(name, inputChannel);
+        else StartSystem(name, inputChannel);
         worker = new Thread(Consume) { IsBackground = true, Name = "Gamma input" };
         worker.Start();
     }
@@ -119,12 +98,12 @@ public sealed class GuitarCapture(bool asio = false) : IGuitarCapture
         Span<float> samples = stackalloc float[NoteDetector.Block];
         while (Volatile.Read(ref disposed) == 0)
         {
-            if (Volatile.Read(ref fault) is string reason)
+            if (driver?.Fault is string reason)
             {
                 Fault?.Invoke(reason);
                 return;
             }
-            if (Volatile.Read(ref overflow) != 0 || (OperatingSystem.IsWindows() && driver?.Overflow == true)
+            if (Volatile.Read(ref overflow) != 0
                 || Now - last > (frames == 0 ? 1.5 : .3))
             {
                 Fault?.Invoke("Нет данных со входа или пропущены аудиоблоки.");
@@ -166,6 +145,11 @@ public sealed class GuitarCapture(bool asio = false) : IGuitarCapture
         if (Interlocked.Exchange(ref disposed, 1) != 0) return;
         try
         {
+            if (driver != null)
+            {
+                if (playback == null) driver.Dispose();
+                else playback.CloseInput(driver);
+            }
             if (device is not null)
             {
                 device.OnAudioProcessed -= Capture;

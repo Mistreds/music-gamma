@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Gamma.Core.Theory;
 
 namespace Gamma.Audio.Synthesis;
 
@@ -11,10 +12,10 @@ public sealed class LiveMixer
     public const int SampleRate = 48_000;
 
     private readonly ConcurrentQueue<SynthVoice> pending = new();
-    private readonly List<SynthVoice> active = [];
+    private readonly List<SynthVoice> active = new(48);
     private long rendered;
-    private long musicBits = BitConverter.DoubleToInt64Bits(0.8d);
-    private long clickBits = BitConverter.DoubleToInt64Bits(0.75d);
+    private long musicBits = BitConverter.DoubleToInt64Bits(UserSettingDefaults.MusicVolume);
+    private long clickBits = BitConverter.DoubleToInt64Bits(UserSettingDefaults.ClickVolume);
     private int epoch;
 
     public long Rendered => Interlocked.Read(ref rendered);
@@ -61,12 +62,10 @@ public sealed class LiveMixer
 
         while (pending.TryDequeue(out var voice))
         {
-            if (voice.Epoch == epochNow)
-                active.Add(voice);
+            if (voice.Epoch != epochNow) continue;
+            if (active.Count == 48) active.RemoveAt(0);
+            active.Add(voice);
         }
-
-        while (active.Count > 48)
-            active.RemoveAt(0);
 
         var origin = Interlocked.Read(ref rendered);
         var music = MusicVolume;
@@ -95,6 +94,13 @@ public sealed class LiveMixer
         }
 
         Interlocked.Add(ref rendered, frames);
+    }
+
+    // ASIO exposes planar buffers. Advance the clock only once for both speakers.
+    public void RenderPair(Span<float> left, Span<float> right = default)
+    {
+        Render(left, 1);
+        if (!right.IsEmpty) left.CopyTo(right);
     }
 
     public float[] RenderSeconds(double seconds, int channels = 1)

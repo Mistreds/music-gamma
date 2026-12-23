@@ -39,7 +39,7 @@ public sealed partial class GuitarAudioEngine
             {
                 lock (transportGate)
                 {
-                    if (generation != runGeneration) return;
+                    if (generation != runGeneration || !OutputAvailable) return;
                     events.Clear();
                     rhythm.Collect(Now, events);
                     foreach (var e in events)
@@ -55,7 +55,7 @@ public sealed partial class GuitarAudioEngine
 
     private void PlayRhythmHit(RhythmPlan plan, RhythmEvent e)
     {
-        const int rate = LiveMixer.SampleRate;
+        int rate = SampleRate;
         double length = Math.Min(.85, e.Hit.Length * plan.TickSeconds * .94);
         if (plan.Sound == RhythmSound.Em)
         {
@@ -66,7 +66,7 @@ public sealed partial class GuitarAudioEngine
         else if (plan.Sound == RhythmSound.Muted)
             mixer.Enqueue(new SynthVoice
             {
-                StartSample = (long)Math.Round((e.Time - ClockOrigin) * rate), LengthSamples = 3600,
+                StartSample = (long)Math.Round((e.Time - ClockOrigin) * rate), LengthSamples = (int)Math.Round(.075 * rate),
                 SampleRate = rate, DurationSeconds = .06, Noise = true,
                 Filter = BiquadMode.BandPass, FilterHz0 = 1100, FilterQ = .7
             });

@@ -71,6 +71,36 @@ public sealed class RhythmDetectionTests
     }
 
     [Theory]
+    [InlineData(110)]
+    [InlineData(160)]
+    public void RepeatedMutedTriplets(int bpm)
+    {
+        var times = Enumerable.Range(0, 24).Select(i => .213 + i * 10d / bpm).ToArray();
+        var audio = new float[(int)((times[^1] + .2) * Rate)];
+        var random = new Random(32);
+        foreach (double time in times)
+        {
+            int offset = (int)Math.Round(time * Rate);
+            for (int j = 0; j < 1400; j++)
+                audio[offset + j] = (float)((random.NextDouble() - .5) * .3 * Math.Exp(-j / 600d));
+        }
+        var hits = Detect(audio);
+        Assert.Equal(times.Length, hits.Count);
+        for (int i = 0; i < times.Length; i++) Assert.InRange(Math.Abs(hits[i] - times[i]), 0, .015);
+    }
+
+    [Theory]
+    [InlineData(120)]
+    [InlineData(160)]
+    public void SingleStringSixteenthTriplets(int bpm)
+    {
+        var times = Enumerable.Range(0, 24).Select(i => .213 + i * 10d / bpm).ToArray();
+        var hits = Detect(Strums(times, times[^1] + .4, 0, .04, true));
+        Assert.Equal(times.Length, hits.Count);
+        for (int i = 0; i < times.Length; i++) Assert.InRange(Math.Abs(hits[i] - times[i]), 0, .015);
+    }
+
+    [Theory]
     [InlineData(.0003)]
     [InlineData(.002)]
     [InlineData(.006)]

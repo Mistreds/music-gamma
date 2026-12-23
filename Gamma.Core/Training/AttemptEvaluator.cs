@@ -26,6 +26,7 @@ public sealed record RoundResult(PracticeMode Mode, int Bpm, double Seconds, boo
 public sealed class AttemptEvaluator
 {
     private readonly List<DetectedNote> attacks = [];
+    private PlaybackPulse? previous;
     public int Corrections { get; private set; }
 
     public static double Tolerance(double bpm) => Math.Min(80, 7500 / bpm);
@@ -52,8 +53,11 @@ public sealed class AttemptEvaluator
     public StepResult Timed(PlaybackPulse pulse, int target, double? nextTime = null)
     {
         double half = 15 / pulse.Bpm;
+        double start = previous is { } last && last.Session == pulse.Session && last.Ordinal + 1 == pulse.Ordinal
+            ? (last.TimeSeconds + pulse.TimeSeconds) / 2 : pulse.TimeSeconds - half;
+        previous = pulse;
         double end = nextTime.HasValue ? (pulse.TimeSeconds + nextTime.Value) / 2 : pulse.TimeSeconds + half;
-        var candidates = attacks.Where(a => a.TimeSeconds >= pulse.TimeSeconds - half - .000001 && a.TimeSeconds < end)
+        var candidates = attacks.Where(a => a.TimeSeconds >= start - .000001 && a.TimeSeconds < end)
             .OrderBy(a => a.Midi == null).ThenBy(a => Math.Abs(a.TimeSeconds - pulse.TimeSeconds)).ToArray();
         attacks.RemoveAll(a => a.TimeSeconds < end);
         if (candidates.Length == 0) return new(pulse.Index, target, null, null, false);

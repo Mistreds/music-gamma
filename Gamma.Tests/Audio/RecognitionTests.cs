@@ -40,7 +40,7 @@ public sealed class RecognitionTests
     [InlineData(160)]
     public void SynthesizedPhrasePreservesAttacksAndOctaves(int bpm)
     {
-        int[] phrase = [40, 45, 48, 50, 50, 57, 60, 69, 76, 83, 88, 88, 64, 40];
+        int[] phrase = [40, 45, 48, 50, 50, 57, 60, 69, 75, 77, 79, 79, 77, 75, 76, 83, 88, 88, 64, 40];
         var step = 30d / bpm;
         var mixer = new LiveMixer();
         for (int i = 0; i < phrase.Length; i++)
@@ -53,15 +53,17 @@ public sealed class RecognitionTests
             Assert.InRange(Math.Abs(hits[i].TimeSeconds - step * i), 0, .02);
     }
 
-    [Fact]
-    public void SilenceAndMetronomeAloneCannotEarnNotes()
+    [Theory]
+    [InlineData(0.75)]
+    [InlineData(1.0)]
+    public void SilenceAndMetronomeAloneCannotEarnNotes(double clickVolume)
     {
         Assert.Empty(Analyze(new float[24000]));
         string[] sounds = ["click", "wood", "beep", "rim", "cowbell", "tick"];
         for (int mask = 1; mask < 1 << sounds.Length; mask++)
         {
             var ids = sounds.Where((_, i) => (mask & 1 << i) != 0).ToArray();
-            var mixer = new LiveMixer();
+            var mixer = new LiveMixer { ClickVolume = clickVolume };
             foreach (var click in VoiceFactory.Clicks(ids, 0, true, 48000)
                 .Concat(VoiceFactory.Clicks(ids, .25, false, 48000)))
                 mixer.Enqueue(click);
