@@ -1,10 +1,10 @@
 namespace Gamma.Core.Training;
 
 public sealed record ExerciseKey(string Scale, string Root, string Position, string Direction,
-    int Range, int Start, int Length, string Version, bool Fragment);
+    int Range, int Start, int Length, string Version, bool Fragment, DrillSelection? Drill = null);
 
 public sealed record PracticeEntry(DateTimeOffset Date, ExerciseKey Exercise, string Title,
-    RoundResult Result, double ToleranceMs);
+    RoundResult Result, double ToleranceMs, ProgramStepId? ProgramStep = null);
 
 public sealed record WeakStep(int Index, int Errors, int Visits)
 {

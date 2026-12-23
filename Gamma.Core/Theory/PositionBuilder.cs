@@ -15,6 +15,8 @@ public static class PositionBuilder
         _ => 0
     };
 
+    internal static int PentatonicOffset(string scaleId) => Shift[Rotation(scaleId)];
+
     public static bool IsSeven(ScaleEntity scale) => scale.Steps.Count == 7 &&
         scale.Steps[0].SemitoneOffset == 0 &&
         scale.Steps.Select(s => NoteSpelling.DegreeIndex(s.DegreeLabel)).SequenceEqual(Enumerable.Range(0, 7));

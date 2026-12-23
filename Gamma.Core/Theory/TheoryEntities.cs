@@ -84,7 +84,10 @@ public sealed record UserSettingsEntity(
     string Input = "",
     bool MetronomeEighths = false,
     int PauseBars = 0,
-    string Chords = "");
+    string Chords = "",
+    double ClickVolume = UserSettingDefaults.ClickVolume,
+    string Output = "",
+    string Musician = "");
 
 public sealed record PositionWorkspaceData(
     ScaleEntity Scale,

@@ -12,8 +12,11 @@ public static class UserSettingKeys
     public const string MetronomeEighths = "metronomeEighths";
     public const string Metronome = "metronome";
     public const string MusicVolume = "musicVolume";
+    public const string ClickVolume = "clickVolume";
     public const string ClickSounds = "clickSounds";
     public const string Chords = "local.chords";
+    public const string Output = "local.output";
+    public const string Musician = "local.musician";
 }
 
 public static class UserSettingDefaults
@@ -23,6 +26,7 @@ public static class UserSettingDefaults
     public const bool Loop = true;
     public const bool Metronome = false;
     public const double MusicVolume = 0.8;
+    public const double ClickVolume = 0.75;
     public const string ClickSounds = "click";
 }
 

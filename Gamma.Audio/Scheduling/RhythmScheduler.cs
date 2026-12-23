@@ -18,16 +18,16 @@ public sealed class RhythmScheduler
         this.metronome = metronome;
         double position = resumeSeconds ?? -plan.BarTicks * plan.TickSeconds;
         Origin = now + TabScheduler.LeadInSeconds - position;
-        next = (long)Math.Floor(position / plan.TickSeconds) + 1;
+        next = (long)Math.Floor(position / plan.TickSeconds + 1e-9) + 1;
         if (!resumeSeconds.HasValue) next = -plan.BarTicks;
     }
 
     public void Collect(double now, List<RhythmEvent> into)
     {
-        while (Origin + next * plan.TickSeconds < now + TabScheduler.LookaheadSeconds)
+        while (next < plan.EndTick && Origin + next * plan.TickSeconds < now + TabScheduler.LookaheadSeconds)
         {
             long tick = next++;
-            bool click = tick % 4 == 0 && (metronome || tick < 0);
+            bool click = tick % plan.TicksPerBeat == 0 && (metronome || tick < 0);
             var hit = tick < 0 || !example ? default : plan.At(tick);
             if (click || hit.Length > 0)
                 into.Add(new(tick, Origin + tick * plan.TickSeconds, click, tick % plan.BarTicks == 0, hit));

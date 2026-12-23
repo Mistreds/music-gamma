@@ -134,7 +134,10 @@ public sealed partial class TheoryRepository(GammaDbContext context) : ITheoryRe
             ReadString(values, "local.input", ""),
             ReadBool(values, UserSettingKeys.MetronomeEighths, false),
             ReadInt(values, UserSettingKeys.PauseBars, 0),
-            ReadString(values, UserSettingKeys.Chords, ""));
+            ReadString(values, UserSettingKeys.Chords, ""),
+            ReadDouble(values, UserSettingKeys.ClickVolume, UserSettingDefaults.ClickVolume),
+            ReadString(values, UserSettingKeys.Output, ""),
+            ReadString(values, UserSettingKeys.Musician, ""));
     }
 
     public async Task<IReadOnlyList<FretOverrideEntity>> GetFretOverridesAsync(
@@ -302,6 +305,7 @@ public sealed partial class TheoryRepository(GammaDbContext context) : ITheoryRe
 
     private static double ReadDouble(IReadOnlyDictionary<string, string> values, string key, double fallback) =>
         values.TryGetValue(key, out var raw) && double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed)
+            && double.IsFinite(parsed)
             ? parsed
             : fallback;
 

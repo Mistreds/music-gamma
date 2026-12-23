@@ -8,6 +8,56 @@ namespace Gamma.Tests.Audio;
 
 public sealed class RhythmTests
 {
+    [Fact]
+    public void FinalBarCountsStrayHitsUntilTheEndOfTheExercise()
+    {
+        var plan = new RhythmPlan(4, 60, RhythmPattern.Quarters, PickStyle.Pattern, RhythmSound.LowE, true);
+        var judge = new RhythmJudge(plan);
+        for (int i = 0; i < 16; i++) judge.Add(i);
+        judge.Add(15.8);
+        judge.Add(16.1);
+        while (judge.TryEvaluate(15.9, out _)) Assert.Null(judge.CompletedRound);
+        Assert.True(judge.TryEvaluate(16, out _));
+        Assert.True(judge.CompletedRound is { OnTime: 16, Total: 16, Extra: 1 });
+        Assert.False(judge.TryEvaluate(17, out _));
+    }
+
+    [Fact]
+    public void ProgramsCoverEveryPatternAndStopBeforeTheFifthDownbeat()
+    {
+        var covered = new HashSet<RhythmPattern>();
+        foreach (var program in TrainingProgram.RhythmPrograms)
+        {
+            Assert.True(program.IsRhythm && !program.CanChangeRoot);
+            int previous = 0;
+            List<RhythmRound> history = [];
+            foreach (var step in program.Steps)
+            {
+                Assert.True(step.Bpm > previous);
+                previous = step.Bpm;
+                var plan = new RhythmPlan(step.Beats, step.Bpm, step.Pattern!.Value, PickStyle.Pattern, RhythmSound.Muted, true);
+                covered.Add(plan.Pattern);
+                var scheduler = new RhythmScheduler(plan, true, true, 0, null);
+                var judge = new RhythmJudge(plan);
+                List<RhythmEvent> events = [];
+                scheduler.Collect(90, events);
+                Assert.Equal(step.Beats * 5, events.Count(e => e.Click));
+                Assert.All(events, e => Assert.True(e.Tick < plan.EndTick));
+                foreach (var hit in events.Where(e => e.Hit.Length != 0)) judge.Add(hit.Time - scheduler.Origin);
+                while (judge.TryEvaluate(90, out var result))
+                {
+                    Assert.Equal(RhythmGrade.OnTime, result.Grade);
+                    if (judge.CompletedRound is { } round) history.Add(round with { ProgramStep = program.StepId(history.Count) });
+                }
+                Assert.Equal(events.Count(e => e.Hit.Length != 0), judge.Total);
+            }
+            Assert.Equal(program.Steps.Count, history.Count);
+            Assert.All(program.RhythmProgress(history, RhythmMode.Checked), s => Assert.Equal(new StageProgress(true, 3), s));
+            Assert.True(MusicianProgress.Calculate([], history).Badges.Single(b => b.Title == "До финала").Earned);
+        }
+        Assert.True(covered.SetEquals(Enum.GetValues<RhythmPattern>()));
+    }
+
     private static RhythmPlan Plan(RhythmPattern pattern, int beats = 4, int bpm = 120) =>
         new(beats, bpm, pattern, PickStyle.Pattern, RhythmSound.LowE);
 
@@ -63,6 +113,95 @@ public sealed class RhythmTests
         resumed.Collect(10.2, batch);
         Assert.Equal(3, batch[0].Tick);
         Assert.Equal(10 + TabScheduler.LeadInSeconds + .125, batch[0].Time, 6);
+    }
+
+    [Fact]
+    public void TripletsCrossBarsWithoutLosingAStrokeOrClick()
+    {
+        foreach (var beats in new[] { 2, 3, 4 })
+        foreach (var bpm in new[] { 48, 110, 120, 137, 160 })
+        foreach (var (pattern, ticks) in new[] { (RhythmPattern.QuarterTriplets, 4),
+            (RhythmPattern.EighthTriplets, 2), (RhythmPattern.SixteenthTriplets, 1) })
+        {
+            var plan = Plan(pattern, beats, bpm);
+            Assert.Equal(6, plan.TicksPerBeat);
+            Assert.Equal(3 * ticks, plan.TripletGroupTicks(0));
+            double beat = 60d / bpm;
+            var scheduler = new RhythmScheduler(plan, true, true, 0, null);
+            var events = new List<RhythmEvent>();
+            scheduler.Collect(scheduler.Origin + 4 * beats * beat - TabScheduler.LookaheadSeconds - .001, events);
+            var clicks = events.Where(e => e.Click).ToArray();
+            var strikes = events.Where(e => e.Hit.Length != 0).ToArray();
+            Assert.Equal(beats * 5, clicks.Length);
+            Assert.Equal(5, clicks.Count(e => e.Accent));
+            for (int i = 0; i < clicks.Length; i++)
+                Assert.Equal(scheduler.Origin + (i - beats) * beat, clicks[i].Time, 9);
+            Assert.Equal(4 * beats * 6 / ticks, strikes.Length);
+            var judge = new RhythmJudge(plan);
+            for (int i = 0; i < strikes.Length; i++)
+            {
+                var hit = strikes[i];
+                Assert.Equal(scheduler.Origin + i * beat * ticks / 6, hit.Time, 9);
+                Assert.Equal(i % 2 == 1, hit.Hit.Up);
+                Assert.Equal(ticks, hit.Hit.Length);
+                Assert.Equal(ticks, plan.PreviousLength(hit.Tick));
+                judge.Add(hit.Time - scheduler.Origin);
+            }
+            var rounds = new List<RhythmRound>();
+            while (judge.TryEvaluate(4 * beats * beat, out _))
+                if (judge.CompletedRound != null) rounds.Add(judge.CompletedRound);
+            var round = Assert.Single(rounds);
+            Assert.Equal(strikes.Length, round.OnTime);
+            Assert.Equal(100, judge.Accuracy);
+            var resumed = new RhythmScheduler(plan, true, true, 10, beat * ticks / 6);
+            events.Clear();
+            resumed.Collect(12, events);
+            Assert.Equal(2L * ticks, events.First(e => e.Hit.Length > 0).Tick);
+        }
+    }
+
+    [Fact]
+    public void ShuffleAndStraightTripletChangesUseTheSameBeat()
+    {
+        var shuffle = Plan(RhythmPattern.Shuffle, 3);
+        Assert.Equal(new RhythmHit(4, false, 0), shuffle.At(0));
+        Assert.Equal(new RhythmHit(2, true, 0), shuffle.At(4));
+        Assert.Equal(1d / 3, 4 * shuffle.TickSeconds, 8);
+        var mixed = new RhythmPlan(3, 120, RhythmPattern.EighthsAndTriplets, PickStyle.Down, RhythmSound.Riff);
+        Assert.Equal(RhythmPattern.Eighths, mixed.PatternAt(0));
+        Assert.Equal(RhythmPattern.EighthTriplets, mixed.PatternAt(18));
+        Assert.Equal(RhythmPattern.Eighths, mixed.PatternAt(36));
+        Assert.Equal(3, mixed.At(15).Length);
+        Assert.Equal(2, mixed.At(18).Length);
+        Assert.Equal(3, mixed.PreviousLength(18));
+        Assert.Equal(2, mixed.PreviousLength(36));
+        Assert.Equal(5, mixed.At(34).Fret);
+        Assert.All(Enumerable.Range(0, 72), i => Assert.False(mixed.At(i).Up));
+        var judge = new RhythmJudge(mixed);
+        foreach (var t in new[] { -.5, -1.0 }) judge.Add(t);
+        Assert.True(judge.CountInAudible);
+    }
+
+    [Fact]
+    public void CheckedRhythmSeparatesFourBarScoresAndPenalizesExtraHits()
+    {
+        var plan = Plan(RhythmPattern.EighthTriplets);
+        var judge = new RhythmJudge(plan);
+        for (int i = 0; i < 96; i++)
+        {
+            if (i == 0) continue;
+            judge.Add(i / 6d);
+            if (i == 1) judge.Add(i / 6d + .02);
+        }
+        var rounds = new List<RhythmRound>();
+        while (judge.TryEvaluate(16, out _))
+            if (judge.CompletedRound != null) rounds.Add(judge.CompletedRound);
+        Assert.Equal(2, rounds.Count);
+        Assert.Equal(47, rounds[0].OnTime);
+        Assert.Equal(1, rounds[0].Extra);
+        Assert.Equal(95, PracticeRating.For(rounds[0]).Percent);
+        Assert.Equal(58, PracticeRating.For(rounds[1]).Xp);
+        Assert.Equal(0, PracticeRating.For(rounds[1] with { OnTime = 37 }).Xp);
     }
 
     [Fact]

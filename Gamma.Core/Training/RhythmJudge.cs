@@ -4,6 +4,9 @@ public enum RhythmGrade { OnTime, Early, Late, Missed }
 
 public readonly record struct RhythmResult(long Tick, RhythmGrade Grade, double? DeltaMs, int Extras);
 
+public sealed record RhythmRound(RhythmPattern Pattern, int Beats, int Bpm, int OnTime, int Total, int Extra,
+    ProgramStepId? ProgramStep = null, RhythmMode Mode = RhythmMode.Checked, DateTimeOffset? Date = null, int Played = 0);
+
 /// <summary>All times in seconds relative to the first downbeat, after input delay compensation.</summary>
 public sealed class RhythmJudge(RhythmPlan plan)
 {
@@ -11,6 +14,8 @@ public sealed class RhythmJudge(RhythmPlan plan)
     private long next;
     private double? previousClickOffset;
     private int previousClick = int.MinValue;
+    private int priorOnTime, priorTotal, priorExtra, priorMissed;
+    public RhythmRound? CompletedRound { get; private set; }
     public bool CountInAudible { get; private set; }
     public int OnTime { get; private set; }
     public int Early { get; private set; }
@@ -26,7 +31,7 @@ public sealed class RhythmJudge(RhythmPlan plan)
         // aligned attacks during the count-in instead of awarding them points.
         if (seconds < -Math.Min(.18, plan.TickSeconds * plan.PreviousLength(0) / 2))
         {
-            double beat = 4 * plan.TickSeconds;
+            double beat = plan.BeatSeconds;
             int index = (int)Math.Round(seconds / beat);
             double offset = seconds - index * beat;
             if (index >= -plan.Beats && index < 0 && Math.Abs(offset) < .12)
@@ -44,21 +49,27 @@ public sealed class RhythmJudge(RhythmPlan plan)
     // Halfway boundaries prevent one strike from filling two targets, even across a bar line.
     public bool TryEvaluate(double through, out RhythmResult result)
     {
+        CompletedRound = null;
         result = default;
+        if (next >= plan.EndTick) return false;
         double target = next * plan.TickSeconds;
         int length = plan.At(next).Length;
         double right = length * plan.TickSeconds / 2;
-        if (through < target + Math.Min(right, .18)) return false;
+        // A finite exercise has no following note to absorb stray attacks in its final rest.
+        bool last = next + length == plan.EndTick;
+        double close = target + Math.Min(right, .18);
+        double until = last ? plan.EndTick * plan.TickSeconds : close;
+        if (through < until) return false;
         double left = plan.PreviousLength(next) * plan.TickSeconds / 2;
         double tolerance = Math.Min(.08, Math.Min(left, right) * .5);
         double? best = null;
         int count = 0;
-        while (strikes.TryPeek(out double t) && t < target + Math.Min(right, .18))
+        while (strikes.TryPeek(out double t) && t < until)
         {
             strikes.Dequeue();
             count++;
             double delta = t - target;
-            if (delta < -Math.Min(.18, left)) continue;
+            if (delta < -Math.Min(.18, left) || t >= close) continue;
             if (best == null || Math.Abs(delta) < Math.Abs(best.Value)) best = delta;
         }
 
@@ -71,6 +82,13 @@ public sealed class RhythmJudge(RhythmPlan plan)
         else { grade = RhythmGrade.Late; Late++; }
         result = new(next, grade, best * 1000, extras);
         next += length;
+        // Four bars include complete cycles of both changing patterns and 3/4 quarter triplets.
+        if (next % (RhythmPlan.RoundBars * plan.BarTicks) == 0)
+        {
+            CompletedRound = new(plan.Pattern, plan.Beats, plan.Bpm, OnTime - priorOnTime, Total - priorTotal, Extra - priorExtra,
+                Played: Total - priorTotal - (Missed - priorMissed));
+            (priorOnTime, priorTotal, priorExtra, priorMissed) = (OnTime, Total, Extra, Missed);
+        }
         return true;
     }
 }
