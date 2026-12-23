@@ -208,17 +208,7 @@ public sealed class TheoryCalculator(ITheoryRepository repository)
                 Harmony.DegreeAt(root, pitchClass, scale) ?? ""));
         }
 
-        var unique = FingeringPlanner.Route(events);
-        if (unique.Count == 0 || direction == RunDirection.Up)
-            return unique;
-        if (direction == RunDirection.Down)
-            return [.. Enumerable.Reverse(unique)];
-
-        var both = new List<TabEvent>((unique.Count * 2) - 1);
-        both.AddRange(unique);
-        for (var i = unique.Count - 2; i >= 0; i--)
-            both.Add(unique[i]);
-        return both;
+        return ExercisePlan.InDirection(FingeringPlanner.Route(events), direction);
     }
 
     private static int BoxOctaveShift(int rootFret, IReadOnlyList<PositionBoxCellEntity> offsets, int fretCount)

@@ -21,6 +21,18 @@ public sealed class TabRunTests(SeededTheoryDatabase database) : IClassFixture<S
     }
 
     [Fact]
+    public async Task DescentStartsByPickingTheSameTopFretAgain()
+    {
+        var run = await database.Session.Calculator.BuildRunAsync(
+            "ionian", new PitchClass(3), true, "3nps-7", RunDirection.Both, "Eb");
+        Assert.Equal(36, run.Count);
+        var top = run.Skip(15).Take(6).ToArray();
+        Assert.Equal([11, 13, 15, 15, 13, 11], top.Select(n => n.Fret));
+        Assert.Equal([75, 77, 79, 79, 77, 75], top.Select(n => n.Midi));
+        Assert.All(top, n => Assert.Equal(0, n.StringIndex));
+    }
+
+    [Fact]
     public async Task BluesAddsTheB5ToMinorPentatonic()
     {
         var blues = await database.Session.Repository.GetScaleAsync("blues-minor");

@@ -4,6 +4,15 @@ namespace Gamma.Core.Theory;
 
 public sealed record ExercisePlan(string Label, IReadOnlyList<TabEvent> Notes)
 {
+    internal static IReadOnlyList<TabEvent> InDirection(IReadOnlyList<TabEvent> ascending, RunDirection direction) =>
+        direction switch
+        {
+            // The top note ends the ascent and is picked again to start the descent.
+            RunDirection.Both => [.. ascending, .. ascending.Reverse()],
+            RunDirection.Down => [.. ascending.Reverse()],
+            _ => ascending
+        };
+
     public static IReadOnlyList<ExercisePlan> Ranges(IReadOnlyList<TabEvent> events, RunDirection direction)
     {
         List<ExercisePlan> ranges = [new("Вся позиция", events)];
@@ -17,12 +26,7 @@ public sealed record ExercisePlan(string Label, IReadOnlyList<TabEvent> Notes)
                 var section = rise[i..(j + 1)];
                 var low = NoteSpelling.WithOctave(rise[i].Name, rise[i].Midi);
                 var high = NoteSpelling.WithOctave(rise[j].Name, rise[j].Midi);
-                ranges.Add(new($"Тоники {low}–{high}", direction switch
-                {
-                    RunDirection.Both => [.. section, .. section.SkipLast(1).Reverse()],
-                    RunDirection.Down => [.. section.Reverse()],
-                    _ => section
-                }));
+                ranges.Add(new($"Тоники {low}–{high}", InDirection(section, direction)));
             }
         }
         return ranges;

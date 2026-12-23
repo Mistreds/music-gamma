@@ -6,7 +6,7 @@ namespace Gamma.Tests.Theory;
 public sealed class ExercisePlanTests(SeededTheoryDatabase database) : IClassFixture<SeededTheoryDatabase>
 {
     [Fact]
-    public async Task TonicAndWholeShapeUseDistinctEnds()
+    public async Task BothDirectionsRepeatTheTopOfTheWholeShapeAndTonicRange()
     {
         foreach (var direction in Enum.GetValues<RunDirection>())
         {
@@ -15,9 +15,15 @@ public sealed class ExercisePlanTests(SeededTheoryDatabase database) : IClassFix
             var ranges = ExercisePlan.Ranges(notes, direction);
             Assert.Equal(2, ranges.Count);
             bool both = direction == RunDirection.Both;
-            Assert.Equal(both ? 23 : 12, ranges[0].Notes.Count);
-            Assert.Equal(both ? 11 : 6, ranges[1].Notes.Count);
-            Assert.Equal(1, ranges[1].Notes.Count(n => n.Midi == 69));
+            Assert.Equal(both ? 24 : 12, ranges[0].Notes.Count);
+            Assert.Equal(both ? 12 : 6, ranges[1].Notes.Count);
+            Assert.Equal(both ? 2 : 1, ranges[1].Notes.Count(n => n.Midi == 69));
+            foreach (var range in ranges)
+            {
+                var ascending = range.Notes.DistinctBy(n => n.Midi).OrderBy(n => n.Midi).ToArray();
+                if (both) Assert.Equal(ascending.Concat(ascending.Reverse()), range.Notes);
+                else Assert.Equal(direction == RunDirection.Up ? ascending : ascending.Reverse(), range.Notes);
+            }
             if (direction == RunDirection.Up)
                 Assert.Equal([62, 64, 67, 69, 72], notes.Skip(6).Take(5).Select(n => n.Midi));
         }
