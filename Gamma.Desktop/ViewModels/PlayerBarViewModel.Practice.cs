@@ -23,13 +23,68 @@ public sealed partial class PlayerBarViewModel
     private int targetBpm = 120;
     private bool automatic;
     private int? queuedTempo;
-    public string TempoNotice => queuedTempo is int pending ? $"Далее {pending} BPM" : "Автотемп";
+    private bool rampEnabled;
+    private int rampBars = 4, rampIncrement = 5, rampBpm;
+    private double playedSeconds;
+    private TempoRamp? activeRamp;
+    public bool CanChangeBpm => !Guided && activeRamp == null && !Study;
+    public double LiveBpm
+    {
+        get => activeRamp == null ? Bpm : rampBpm;
+        set { if (CanChangeBpm) Bpm = value; }
+    }
+
+    public string TempoNotice => queuedTempo is int pending ? $"Далее {pending} BPM" :
+        activeRamp != null ? $"+{activeRamp.Increment} до {activeRamp.Limit} BPM" :
+        RampEnabled ? $"Автотемп +{RampIncrement}" : "Автотемп";
+    public string RampHint => started
+        ? "Новые настройки ускорения применятся при следующем запуске с начала."
+        : Bpm >= TargetBpm ? "Стартовый темп уже достиг цели. Ускорения не будет."
+        : Guided ? "Каждое задание начинается со своего стартового темпа."
+        : $"Старт с {(int)Bpm} BPM. Для длинной тренировки включите повтор.";
+    public bool RampEnabled
+    {
+        get => rampEnabled;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref rampEnabled, value);
+            if (value) AutoTempo = false;
+            this.RaisePropertyChanged(nameof(TempoNotice));
+        }
+    }
+    public int RampBars
+    {
+        get => rampBars;
+        set => this.RaiseAndSetIfChanged(ref rampBars, Math.Clamp(value, 1, 128));
+    }
+    public int RampIncrement
+    {
+        get => rampIncrement;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref rampIncrement, Math.Clamp(value, 1, 112));
+            this.RaisePropertyChanged(nameof(TempoNotice));
+        }
+    }
+
+    private void SetRamp(TempoRamp? ramp)
+    {
+        activeRamp = ramp;
+        rampBpm = (int)Bpm;
+        this.RaisePropertyChanged(nameof(LiveBpm));
+        this.RaisePropertyChanged(nameof(CanChangeBpm));
+        this.RaisePropertyChanged(nameof(TempoNotice));
+        this.RaisePropertyChanged(nameof(TempoText));
+        this.RaisePropertyChanged(nameof(RampHint));
+    }
+
     public bool AutoTempo
     {
         get => automatic;
         set
         {
             this.RaiseAndSetIfChanged(ref automatic, value);
+            if (value) RampEnabled = false;
             if (!automatic) CancelTempo();
         }
     }
@@ -40,6 +95,7 @@ public sealed partial class PlayerBarViewModel
         set
         {
             this.RaiseAndSetIfChanged(ref targetBpm, Math.Clamp(value, 48, 160));
+            this.RaisePropertyChanged(nameof(RampHint));
             CancelTempo();
         }
     }
@@ -54,6 +110,7 @@ public sealed partial class PlayerBarViewModel
     }
 
     public event Action? Started;
+    public event Action? SessionFinished;
     public event Action<RoundResult>? RoundFinished;
     public event Action<StepResult>? StepScored;
     public event Action? ClearScores;
@@ -77,6 +134,7 @@ public sealed partial class PlayerBarViewModel
             this.RaisePropertyChanged(nameof(Study));
             this.RaisePropertyChanged(nameof(CanSetPause));
             this.RaisePropertyChanged(nameof(Timed));
+            this.RaisePropertyChanged(nameof(CanChangeBpm));
             ClearScores?.Invoke();
             SetInputError(false);
             Feedback = Study ? "Сыграйте подсвеченную ноту. Для повтора нужна новая атака." :
@@ -111,8 +169,10 @@ public sealed partial class PlayerBarViewModel
             marks.Clear();
             incomplete = resume;
             roundBpm = (int)Bpm;
+            playedSeconds = 0;
+            started = true;
+            SetRamp(!Study && RampEnabled && TargetBpm > Bpm ? new((int)Bpm, RampBars, RampIncrement, TargetBpm) : null);
         }
-        started = true;
         ending = false;
         if (Study)
         {
@@ -127,8 +187,8 @@ public sealed partial class PlayerBarViewModel
             Feedback = resume ? "Продолжаем" : "Отсчёт · 4 доли";
         }
         else Feedback = "";
-        playback.BeginSequence(notes.Select(n => n.Midi).ToArray(), Bpm, Loop, resume,
-            new(Timed, Timed ? 4 : 0));
+        playback.BeginSequence(notes.Select(n => n.Midi).ToArray(), LiveBpm, Loop, resume,
+            new(Timed, Timed ? 4 : 0, activeRamp));
     }
 
     private void OnPulse(PlaybackPulse pulse)
@@ -150,11 +210,18 @@ public sealed partial class PlayerBarViewModel
             if (!betweenPasses && pulse.Lap != lastLap && !Timed) PublishRound(true);
             betweenPasses = false;
             lastLap = pulse.Lap;
-            if (pulse.Index == 0 && !Timed) roundBpm = (int)pulse.Bpm;
+            if (!Timed) CountNote(pulse);
+            if (activeRamp != null && rampBpm != (int)pulse.Bpm)
+            {
+                rampBpm = (int)pulse.Bpm;
+                this.RaisePropertyChanged(nameof(LiveBpm));
+                this.RaisePropertyChanged(nameof(TempoText));
+            }
             if (queuedTempo == (int)pulse.Bpm)
             {
                 queuedTempo = null;
                 this.RaiseAndSetIfChanged(ref bpm, pulse.Bpm, nameof(Bpm));
+                this.RaisePropertyChanged(nameof(LiveBpm));
                 this.RaisePropertyChanged(nameof(TempoText));
                 this.RaisePropertyChanged(nameof(TempoNotice));
             }
@@ -212,9 +279,10 @@ public sealed partial class PlayerBarViewModel
         {
             awaiting.Dequeue();
             var target = notes[pulse.Index];
-            var result = evaluator.Timed(pulse, target.Midi, awaiting.TryPeek(out var next) ? next.TimeSeconds : null);
-            if (pulse.Index == 0) roundBpm = (int)pulse.Bpm;
-            if (roundBpm != (int)pulse.Bpm) incomplete = true;
+            // A rest between passes must not extend the last note's scoring window.
+            var adjacent = awaiting.TryPeek(out var next) && next.Ordinal == pulse.Ordinal + 1;
+            var result = evaluator.Timed(pulse, target.Midi, adjacent ? next.TimeSeconds : null);
+            CountNote(pulse);
             marks.Add(result);
             StepScored?.Invoke(result);
             string message = result.Unrated ? "Не удалось оценить" :
@@ -232,10 +300,26 @@ public sealed partial class PlayerBarViewModel
         if (ending && awaiting.Count == 0) Complete();
     }
 
+    private void CountNote(PlaybackPulse pulse)
+    {
+        if (pulse.Index == 0)
+        {
+            roundBpm = (int)pulse.Bpm;
+            playedSeconds = 0;
+        }
+        if (Timed && activeRamp == null && roundBpm != (int)pulse.Bpm) incomplete = true;
+        playedSeconds += 30d / pulse.Bpm;
+    }
+
     private void PublishRound(bool full)
     {
         if (!started || (Checking && marks.Count == 0 && full)) return;
-        var seconds = full && !Study && !incomplete ? notes.Length * 30d / roundBpm : elapsed.Elapsed.TotalSeconds;
+        // Use the effective tempo over the whole passage, not the fastest final bar.
+        if (activeRamp != null && full && !incomplete && playedSeconds > 0)
+            roundBpm = Math.Clamp((int)Math.Round(notes.Length * 30d / playedSeconds), roundBpm, activeRamp.Limit);
+        var seconds = elapsed.Elapsed.TotalSeconds;
+        if (full && !Study && !incomplete)
+            seconds = activeRamp == null ? notes.Length * 30d / roundBpm : playedSeconds;
         var result = new RoundResult(Mode, roundBpm, seconds, full && !incomplete, marks.ToArray());
         if (Timed)
             Feedback = $"Ноты {result.Correct}/{result.Rated} · ритм {result.InTime}/{result.Rated} · " +
@@ -247,7 +331,7 @@ public sealed partial class PlayerBarViewModel
         incomplete = false;
         elapsed.Reset();
         RoundFinished?.Invoke(result);
-        if (Timed && Loop && AutoTempo && !ending && queuedTempo == null && result.Bpm == (int)Bpm &&
+        if (Timed && Loop && AutoTempo && activeRamp == null && !ending && queuedTempo == null && result.Bpm == (int)Bpm &&
             tempo.Next(result, TargetBpm) is int next)
         {
             queuedTempo = next;
@@ -272,6 +356,7 @@ public sealed partial class PlayerBarViewModel
         SuspendPractice();
         if (started && (marks.Count > 0 || elapsed.Elapsed.TotalSeconds > .05)) PublishRound(false);
         started = ending = betweenPasses = false;
+        SetRamp(null);
         elapsed.Reset();
     }
 
@@ -281,5 +366,6 @@ public sealed partial class PlayerBarViewModel
         EndPractice();
         SetStatus(PlayerStatus.Idle);
         CurrentIndex = -1;
+        SessionFinished?.Invoke();
     }
 }

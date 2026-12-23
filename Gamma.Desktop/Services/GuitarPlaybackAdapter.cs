@@ -1,3 +1,4 @@
+using Gamma.Audio.Output;
 using Gamma.Core.Audio;
 using Gamma.Core.Training;
 
@@ -22,6 +23,7 @@ public sealed class GuitarPlaybackAdapter : ITabPlayback, IDisposable
     }
     public void ScheduleTempo(double? bpm) => engine.ScheduleTempo(bpm);
     public bool OutputAvailable => engine.OutputAvailable;
+    public IAudioDevices? Devices => engine as IAudioDevices;
     public RhythmClock RhythmClock => engine.RhythmClock;
     public void BeginRhythm(RhythmPlan plan, bool example, bool metronome, double? resumeSeconds) =>
         engine.BeginRhythm(plan, example, metronome, resumeSeconds);
@@ -45,11 +47,15 @@ public sealed class GuitarPlaybackAdapter : ITabPlayback, IDisposable
 
     public void SetMusicVolume(double volume) => engine.SetMusicVolume(volume);
 
+    public void SetClickVolume(double volume) => engine.SetClickVolume(volume);
+
     public void SetMetronome(bool enabled, bool eighths = false) => engine.SetMetronome(enabled, eighths);
 
     public void SetClickSounds(IReadOnlyList<string> soundIds) => engine.SetClickSounds(soundIds);
 
     public void PreviewClick(string soundId) => engine.PreviewClick(soundId);
+
+    public void PreviewMetronome() => engine.PreviewMetronome();
 
     public void BeginSequence(IReadOnlyList<int> midiNotes, double bpm, bool loop, bool resume, PlaybackOptions options = default) =>
         engine.BeginSequence(midiNotes, bpm, loop, resume, options);
@@ -102,6 +108,10 @@ public sealed class SilentTabPlayback : ITabPlayback
     {
     }
 
+    public void SetClickVolume(double volume)
+    {
+    }
+
     public void SetMetronome(bool enabled, bool eighths = false)
     {
     }
@@ -111,6 +121,10 @@ public sealed class SilentTabPlayback : ITabPlayback
     }
 
     public void PreviewClick(string soundId)
+    {
+    }
+
+    public void PreviewMetronome()
     {
     }
 

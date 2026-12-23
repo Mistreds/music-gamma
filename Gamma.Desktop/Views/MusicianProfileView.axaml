@@ -1,0 +1,295 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Gamma.Desktop.ViewModels"
+             xmlns:training="using:Gamma.Core.Training"
+             x:Class="Gamma.Desktop.Views.MusicianProfileView"
+             x:DataType="vm:MusicianProfileViewModel" x:CompileBindings="True">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.gold">
+      <Setter Property="Foreground" Value="{DynamicResource ThemePlayBrush}"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="TextBlock.stat">
+      <Setter Property="FontSize" Value="23"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="TextBlock.done">
+      <Setter Property="Foreground" Value="{DynamicResource ThemeMatchBrush}"/>
+    </Style>
+    <Style Selector="Button.stage">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Padding" Value="9,5"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+    </Style>
+    <Style Selector="Button.stage.next">
+      <Setter Property="Background" Value="{DynamicResource ThemeGlowBrush}"/>
+    </Style>
+    <Style Selector="Border.medal">
+      <Setter Property="Background" Value="{DynamicResource ThemePanel2Brush}"/>
+      <Setter Property="CornerRadius" Value="24"/>
+      <Setter Property="Width" Value="44"/>
+      <Setter Property="Height" Value="44"/>
+    </Style>
+    <Style Selector="Border.medal.earned">
+      <Setter Property="Background" Value="{DynamicResource ThemeGlowBrush}"/>
+    </Style>
+    <Style Selector="ProgressBar">
+      <Setter Property="Foreground" Value="{DynamicResource ThemePlayBrush}"/>
+      <Setter Property="Height" Value="5"/>
+      <Setter Property="MinWidth" Value="0"/>
+    </Style>
+  </UserControl.Styles>
+  <UserControl.Resources>
+    <DataTemplate x:Key="Tonic" x:DataType="vm:TonicChoice">
+      <Button Classes="chip" Classes.selected="{Binding Selected}" Command="{Binding Select}"
+              HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="1,3"
+              Margin="1,0" ToolTip.Tip="{Binding Hint}" AutomationProperties.Name="{Binding Hint}">
+        <Grid>
+          <TextBlock Text="{Binding Label}" HorizontalAlignment="Center"/>
+          <Border IsVisible="{Binding Played}" Width="14" Height="2" CornerRadius="1"
+                  VerticalAlignment="Bottom" Margin="0,0,0,-3" Background="{DynamicResource ThemePlayBrush}"/>
+        </Grid>
+      </Button>
+    </DataTemplate>
+    <DataTemplate x:Key="Stats" x:DataType="vm:SkillRow">
+      <Grid ColumnDefinitions="*,82,64,64,64,88,68,72" VerticalAlignment="Center">
+        <StackPanel Spacing="2">
+          <TextBlock FontWeight="SemiBold" Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}"/>
+          <TextBlock Classes="muted" FontSize="12" Text="{Binding Detail}" TextTrimming="CharacterEllipsis"/>
+        </StackPanel>
+        <TextBlock Grid.Column="1" Classes="gold" FontSize="18" VerticalAlignment="Center" Text="{Binding Stars}"/>
+        <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{Binding Games}"/>
+        <TextBlock Grid.Column="3" VerticalAlignment="Center" Text="{Binding Accuracy}"/>
+        <TextBlock Grid.Column="4" VerticalAlignment="Center" Text="{Binding Rhythm}"/>
+        <TextBlock Grid.Column="5" VerticalAlignment="Center" Text="{Binding Score}"/>
+        <TextBlock Grid.Column="6" VerticalAlignment="Center" Text="{Binding Speed}"/>
+        <Button Grid.Column="7" Classes="chip" VerticalAlignment="Center" Content="Играть" Command="{Binding Play}"/>
+      </Grid>
+    </DataTemplate>
+  </UserControl.Resources>
+  <Grid Classes="exercise" RowDefinitions="Auto,Auto,*">
+    <Border Classes="panel" Padding="18,14">
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="24">
+        <Button Background="{DynamicResource ThemeGlowBrush}" Width="62" Height="62" CornerRadius="31" Padding="0"
+                ToolTip.Tip="Имя музыканта" AutomationProperties.Name="Изменить имя музыканта">
+          <Button.Flyout>
+            <Flyout>
+              <StackPanel Width="260" Spacing="8">
+                <TextBlock Classes="section" Text="Имя музыканта"/>
+                <TextBox Text="{Binding Name, Mode=TwoWay}" MaxLength="24" PlaceholderText="Гитарист"/>
+                <TextBlock Classes="muted" TextWrapping="Wrap" Text="Имя сохраняется на этом устройстве."/>
+              </StackPanel>
+            </Flyout>
+          </Button.Flyout>
+          <PathIcon Foreground="{DynamicResource ThemePlayBrush}" Width="34" Height="34"
+                    Data="M12 0L22 4V12Q22 19 12 24Q2 19 2 12V4Z M12 5L10 10L5 10L9 13L7.5 18L12 15L16.5 18L15 13L19 10L14 10Z"/>
+        </Button>
+        <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center" HorizontalAlignment="Stretch">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Classes="section" Text="{Binding Level}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0"/>
+            <Button Classes="chip" Grid.Column="1" Padding="6,1" ToolTip.Tip="Опыт, перерывы и звания" AutomationProperties.Name="Опыт и звания">
+              <TextBlock Classes="gold" Text="{Binding XpText}"/>
+              <Button.Flyout>
+                <Flyout>
+                  <StackPanel Width="350" Spacing="9">
+                    <TextBlock Classes="section" Text="Опыт и звания"/>
+                    <TextBlock Classes="gold" TextWrapping="Wrap" LineHeight="21" Text="{Binding XpSummary}"/>
+                    <TextBlock TextWrapping="Wrap" Text="{Binding LevelRules}"/>
+                    <TextBlock Classes="muted" Text="{Binding RankList}" LineHeight="22"/>
+                    <TextBlock Classes="section" Text="Перерывы"/>
+                    <TextBlock TextWrapping="Wrap" Text="Первые двое суток без потерь. За каждые следующие полные сутки уходит 1% оставшегося опыта с округлением потери вверх."/>
+                    <TextBlock TextWrapping="Wrap" Text="Завершите проход, сыграйте 4 такта ритмики или проверьте аккорд. Попытка без звёзд тоже прерывает отсчёт. Рекорды и награды сохраняются."/>
+                    <TextBlock Classes="gold" TextWrapping="Wrap" Text="{Binding XpSchedule}"/>
+                  </StackPanel>
+                </Flyout>
+              </Button.Flyout>
+            </Button>
+          </Grid>
+          <ProgressBar Maximum="100" Value="{Binding LevelXp, Mode=OneWay}"/>
+          <TextBlock Classes="muted" Text="{Binding ToNext}" TextWrapping="Wrap"/>
+          <TextBlock Classes="gold" IsVisible="{Binding HasLoss}" Text="{Binding LossNotice}"/>
+        </StackPanel>
+        <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="2">
+          <TextBlock Classes="stat gold" Text="{Binding Progress.Stars}"/>
+          <TextBlock Classes="muted" Text="Звёзды"/>
+        </StackPanel>
+        <StackPanel Grid.Column="3" VerticalAlignment="Center" Spacing="2">
+          <TextBlock Classes="stat" Text="{Binding Progress.Checked}"/>
+          <TextBlock Classes="muted" Text="Проверено"/>
+        </StackPanel>
+        <StackPanel Grid.Column="4" VerticalAlignment="Center" Spacing="2">
+          <TextBlock Classes="stat" Text="{Binding Progress.Clean}"/>
+          <TextBlock Classes="muted" Text="Чисто в темпе"/>
+        </StackPanel>
+      </Grid>
+    </Border>
+    <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
+      <StackPanel Orientation="Horizontal" Spacing="5">
+        <Button Classes="chip" Classes.selected="{Binding ProgramsTab}" Command="{Binding TabCommand}" CommandParameter="programs" Content="Программы"/>
+        <Button Classes="chip" Classes.selected="{Binding SkillsTab}" Command="{Binding TabCommand}" CommandParameter="skills" Content="Мои навыки"/>
+        <Button Classes="chip" Classes.selected="{Binding BadgesTab}" Command="{Binding TabCommand}" CommandParameter="badges" Content="{Binding BadgeCount}"/>
+      </StackPanel>
+      <Button Grid.Column="1" Classes="chip" Content="Как получить звёзды ▾">
+        <Button.Flyout>
+          <Flyout>
+            <StackPanel Width="330" Spacing="9">
+              <TextBlock Classes="section" Text="Точность и темп"/>
+              <TextBlock Classes="gold" Text="★   от 80%      ★★   от 95%"/>
+              <TextBlock Classes="gold" Text="★★★   без ошибок в темпе"/>
+              <TextBlock TextWrapping="Wrap" Text="За 80% получаете 10 XP. Каждый процент сверх 80 даёт ещё 1 XP. Чистый проход в темпе добавляет 5 XP."/>
+              <TextBlock TextWrapping="Wrap" Text="С 48 до 160 BPM бонус растёт от 0 до 100%. За чистый проход при 80 BPM получите 45 XP, при 120 BPM — 58 XP."/>
+              <TextBlock TextWrapping="Wrap" Text="В разборе важны ноты с первой попытки. Бонус до 50% зависит от скорости игры без пауз. В темпе нужно попасть и в ноту, и в ритм."/>
+              <TextBlock Classes="muted" TextWrapping="Wrap" Text="Нужен полный проход с проверкой от 4 нот. В ритмике оцениваются каждые 4 такта. Лишние удары снижают результат. Нажмите на XP в профиле, чтобы узнать об уровнях и перерывах."/>
+            </StackPanel>
+          </Flyout>
+        </Button.Flyout>
+      </Button>
+    </Grid>
+    <Grid Grid.Row="2" IsVisible="{Binding ProgramsTab}" ColumnDefinitions="0.86*,2*" ColumnSpacing="16">
+      <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="10" Margin="0,0,6,0">
+          <WrapPanel>
+            <Button Classes="chip" Classes.selected="{Binding !IsRhythm}" Command="{Binding GroupCommand}" CommandParameter="guitar" Content="Гаммы и техника"/>
+            <Button Classes="chip" Classes.selected="{Binding IsRhythm}" Command="{Binding GroupCommand}" CommandParameter="rhythm" Content="Ритмика"/>
+          </WrapPanel>
+          <ItemsControl ItemsSource="{Binding Programs}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ProgramRow">
+                <Button Classes.selected="{Binding Selected}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                        Padding="14,12" Command="{Binding Select}" Margin="0,0,0,8">
+                  <StackPanel Spacing="10">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                      <TextBlock FontWeight="SemiBold" Text="{Binding Title}" TextWrapping="Wrap"/>
+                      <TextBlock Classes="muted" Grid.Column="1" Text="{Binding Counter}"/>
+                    </Grid>
+                    <ProgressBar Value="{Binding Percent, Mode=OneWay}" Maximum="100"/>
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Classes="muted" IsVisible="{Binding !IsRhythm}" TextWrapping="Wrap" Text="У каждой тоники и режима свой прогресс. Черта под нотой отмечает пройденные задания."/>
+          <TextBlock Classes="muted" IsVisible="{Binding IsRhythm}" TextWrapping="Wrap" Text="В каждом режиме свой прогресс. Можно начать с любого задания. Штрих и звук выбирайте в разделе «Ритмика»."/>
+        </StackPanel>
+      </ScrollViewer>
+      <Border Classes="panel" Grid.Column="1" Padding="16,14">
+        <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="9">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBlock Classes="title" Text="{Binding Selected.Title}" VerticalAlignment="Center"/>
+            <ComboBox Grid.Column="1" x:Name="PentatonicPicker" IsVisible="{Binding Selected.CanChangePentatonic}"
+                      ItemsSource="{Binding PentatonicNames}" SelectedIndex="{Binding PentatonicIndex, Mode=TwoWay}"
+                      Width="225" AutomationProperties.Name="Вид пентатоники" ToolTip.Tip="Вид пентатоники"/>
+          </Grid>
+          <StackPanel Grid.Row="1" Spacing="8">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding Selected.CanChangeRoot}">
+              <TextBlock Classes="kicker" Text="Тоника" VerticalAlignment="Center"/>
+              <ItemsControl Grid.Column="1" ItemsSource="{Binding ProgramRoots}" ItemTemplate="{StaticResource Tonic}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              </ItemsControl>
+            </Grid>
+            <TextBlock TextWrapping="Wrap" Classes="muted" Text="{Binding Selected.Goal}"/>
+          </StackPanel>
+          <ScrollViewer Grid.Row="2">
+            <ItemsControl ItemsSource="{Binding Stages}" Margin="0,0,8,0">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:StageRow">
+                  <Button Classes="stage" Classes.next="{Binding Next}" Command="{Binding Start}" ToolTip.Tip="Начать с этого задания">
+                    <Grid ColumnDefinitions="46,*,Auto,82,16" ColumnSpacing="7">
+                      <TextBlock Classes="gold" Classes.done="{Binding Done}" Text="{Binding Number}"/>
+                      <TextBlock Grid.Column="1" Text="{Binding Title}" FontWeight="Medium" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}"/>
+                      <TextBlock Grid.Column="2" Classes="muted" Text="{Binding Detail}"/>
+                      <TextBlock Grid.Column="3" Classes="muted" Text="{Binding Tempo}" HorizontalAlignment="Right"/>
+                      <PathIcon Grid.Column="4" Width="9" Height="10" Data="M0 0 L12 7 L0 14 Z" Foreground="{DynamicResource ThemeAccentBrush}"/>
+                    </Grid>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+          <TextBlock Grid.Row="3" TextWrapping="Wrap" Classes="muted" Text="{Binding ModeHint}"/>
+          <Grid Grid.Row="4" ColumnDefinitions="Auto,*,Auto">
+            <ComboBox Width="176" IsVisible="{Binding IsRhythm}" SelectedIndex="{Binding RhythmModeIndex, Mode=TwoWay}" AutomationProperties.Name="Режим ритмики">
+              <ComboBoxItem Content="С проверкой"/>
+              <ComboBoxItem Content="С образцом"/>
+              <ComboBoxItem Content="Под метроном"/>
+            </ComboBox>
+            <ComboBox Width="176" IsVisible="{Binding !IsRhythm}" SelectedIndex="{Binding ModeIndex, Mode=TwoWay}" AutomationProperties.Name="Режим программы">
+              <ComboBoxItem Content="Самостоятельно"/>
+              <ComboBoxItem Content="Разбор"/>
+              <ComboBoxItem Content="Игра в темпе"/>
+            </ComboBox>
+            <Button Grid.Column="2" Classes="primary" Content="{Binding StartText}" Command="{Binding StartCommand}"/>
+          </Grid>
+        </Grid>
+      </Border>
+    </Grid>
+    <Grid Grid.Row="2" IsVisible="{Binding SkillsTab}" RowDefinitions="Auto,Auto,*" RowSpacing="12">
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="15" RowDefinitions="Auto,Auto">
+        <ComboBox Width="172" ItemsSource="{Binding Groups}" SelectedIndex="{Binding Category, Mode=TwoWay}" AutomationProperties.Name="Группа навыков"/>
+        <TextBlock Grid.Column="1" Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap"
+                   Text="{Binding SkillsHint}"/>
+        <Grid Grid.Row="1" Grid.ColumnSpan="2" IsVisible="{Binding CanFilterSkills}" ColumnDefinitions="Auto,*" ColumnSpacing="10" Margin="0,9,0,0">
+          <TextBlock Classes="kicker" Text="Тоника" VerticalAlignment="Center"/>
+          <ItemsControl Grid.Column="1" ItemsSource="{Binding SkillRoots}" ItemTemplate="{StaticResource Tonic}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          </ItemsControl>
+        </Grid>
+      </Grid>
+      <Grid Grid.Row="1" ColumnDefinitions="*,82,64,64,64,88,68,72" Margin="18,0,26,0">
+        <TextBlock Classes="kicker" Text="Навык"/>
+        <TextBlock Grid.Column="1" Classes="kicker" Text="Рекорд"/>
+        <TextBlock Grid.Column="2" Classes="kicker" Text="Игр"/>
+        <TextBlock Grid.Column="3" Classes="kicker" Text="{Binding AccuracyLabel}"/>
+        <TextBlock Grid.Column="4" Classes="kicker" Text="Ритм"/>
+        <TextBlock Grid.Column="5" Classes="kicker" Text="Итог" ToolTip.Tip="Последняя оценка и разница в процентных пунктах с прошлой игрой в тех же условиях"/>
+        <TextBlock Grid.Column="6" Classes="kicker" Text="BPM"/>
+      </Grid>
+      <ScrollViewer Grid.Row="2">
+        <ItemsControl ItemsSource="{Binding Skills}" Margin="0,0,8,0">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:SkillRow">
+              <Border Classes="panel" Padding="16,9" Margin="0,0,0,7">
+                <StackPanel>
+                  <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Stats}" HorizontalContentAlignment="Stretch"/>
+                  <ToggleButton x:Name="VariantsToggle" Content="{Binding VariantsLabel}" IsVisible="{Binding HasVariants}" Margin="0,3,0,0"
+                                Background="{DynamicResource ThemeSoftBrush}" Foreground="{DynamicResource ThemeInkBrush}"
+                                Padding="8,3" MinHeight="24" BorderThickness="0" CornerRadius="6" FontSize="12"/>
+                  <ItemsControl IsVisible="{Binding #VariantsToggle.IsChecked}" ItemsSource="{Binding Variants}" ItemTemplate="{StaticResource Stats}" Margin="0,6,0,0"/>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Grid>
+    <ScrollViewer Grid.Row="2" IsVisible="{Binding BadgesTab}">
+      <ItemsControl ItemsSource="{Binding Progress.Badges}">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="training:Milestone">
+            <Border Classes="panel" Margin="5">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16" RowDefinitions="*,Auto" RowSpacing="14">
+                <Border Classes="medal" Classes.earned="{Binding Earned}">
+                  <TextBlock FontSize="24" Classes="muted" Classes.gold="{Binding Earned}" VerticalAlignment="Center" HorizontalAlignment="Center" Text="★"/>
+                </Border>
+                <StackPanel Grid.Column="1" Spacing="5">
+                  <TextBlock Classes="section" Text="{Binding Title}"/>
+                  <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Goal}"/>
+                </StackPanel>
+                <TextBlock Grid.Row="1" Classes="gold" Text="Получено" IsVisible="{Binding Earned}" Grid.ColumnSpan="2"/>
+                <Grid Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6" IsVisible="{Binding !Earned}">
+                  <ProgressBar Value="{Binding Value, Mode=OneWay}" Maximum="{Binding Target}" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Value}"/>
+                  <TextBlock Grid.Column="2" Classes="muted" Text="{Binding Target, StringFormat='/ {0}'}"/>
+                </Grid>
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

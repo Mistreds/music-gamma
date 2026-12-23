@@ -6,7 +6,8 @@ namespace Gamma.Desktop.ViewModels;
 public sealed class HistoryRow(PracticeEntry entry, Func<PracticeEntry, Task> open)
 {
     public PracticeEntry Entry => entry;
-    public string Caption => $"{entry.Date.LocalDateTime:dd.MM.yy HH:mm}  ·  {entry.Title}  ·  {entry.Result.Bpm} BPM";
+    public string Caption => $"{entry.Date.LocalDateTime:dd.MM.yy HH:mm}  ·  {entry.Title}" +
+        (entry.Result.Mode == PracticeMode.Study ? "" : $"  ·  {entry.Result.Bpm} BPM");
     public string Detail
     {
         get
@@ -21,7 +22,9 @@ public sealed class HistoryRow(PracticeEntry entry, Func<PracticeEntry, Task> op
                      $"пропуски {r.Steps.Count(s => s.Missed)} · лишние {r.Extras} · " +
                      $"рано {r.Steps.Count(s => !s.OnBeat && s.DeltaMs < 0)} · поздно {r.Steps.Count(s => !s.OnBeat && s.DeltaMs > 0)}"
             };
-            return text + $" · {r.Seconds:0.#} с" + (r.Complete ? "" : " · неполный круг");
+            var grade = PracticeRating.For(entry);
+            return text + $" · {r.Seconds:0.#} с" + (r.Complete ? "" : " · неполный круг") +
+                (grade.Xp > 0 ? $" · {MusicianProfileViewModel.RewardText(grade)}" : "");
         }
     }
     public ReactiveCommand<Unit, Unit> OpenCommand { get; } = ReactiveCommand.CreateFromTask(() => open(entry));

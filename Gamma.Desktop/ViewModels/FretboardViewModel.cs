@@ -71,9 +71,11 @@ public sealed class FretCellViewModel : ReactiveObject
 
     internal int? Suggested { get; set; }
     internal int? CurrentFinger { get; set; }
-    private string Finger => Fret == 0 ? "0" : (IsActive ? CurrentFinger ?? Suggested : Suggested)?.ToString() ?? "—";
+    internal bool Varies { get; set; }
+    private string Finger => Fret == 0 ? "0" : !IsActive && Varies ? "…" :
+        (IsActive ? CurrentFinger ?? Suggested : Suggested)?.ToString() ?? "—";
     public string ToolTip => $"Струна {stringId}, лад {Fret}, {NoteLabel}" + (IsRoot ? ", тоника" : "") +
-        (Fret == 0 ? " · открытая" : $" · палец {Finger}");
+        (Fret == 0 ? " · открытая" : !IsActive && Varies ? " · палец меняется по табулатуре" : $" · палец {Finger}");
     public bool CanActivate => owner.IsEditable || IsGhost || IsInScale;
 
     public ReactiveCommand<Unit, Unit> ActivateCommand { get; }
@@ -158,13 +160,15 @@ public sealed class FretboardViewModel : ViewModelBase
     public bool Fingers { get; set; }
     public bool Simple { get; set; }
 
-    public void SetFingers(IReadOnlyList<PlaybackNote> notes, IReadOnlyDictionary<FretCell, int?> overrides)
+    public void SetFingers(IReadOnlyList<PlaybackNote> notes, IReadOnlyDictionary<FretCell, int?> overrides,
+        bool showChanges = false)
     {
+        var byCell = notes.ToLookup(n => new FretCell(n.StringIndex, n.Fret));
         foreach (var cell in cells)
         {
             var key = new FretCell(cell.StringIndex, cell.Fret);
-            var first = notes.FirstOrDefault(n => n.StringIndex == key.StringIndex && n.Fret == key.Fret);
-            cell.Suggested = overrides.GetValueOrDefault(key) ?? first?.Finger;
+            cell.Suggested = overrides.GetValueOrDefault(key) ?? byCell[key].FirstOrDefault()?.Finger;
+            cell.Varies = showChanges && byCell[key].Any(n => n.Finger != cell.Suggested);
             cell.ApplyState(cell.IsInScale, useDegrees);
         }
     }
@@ -201,7 +205,7 @@ public sealed class FretboardViewModel : ViewModelBase
         TuningEntity tuning,
         PitchClass rootPitch,
         bool flat,
-        ScaleEntity scale,
+        ScaleEntity? scale,
         bool degrees,
         IReadOnlySet<(int StringIndex, int Fret)> enabled,
         IReadOnlySet<(int StringIndex, int Fret)> neck,
@@ -220,7 +224,7 @@ public sealed class FretboardViewModel : ViewModelBase
             numbers.Add(new FretNumberViewModel(fret.ToString(), inlays.Contains(fret)));
         board.FretNumbers = board.numbers = numbers;
 
-        var steps = scale.Steps.Select(step => step.SemitoneOffset).ToArray();
+        var steps = scale?.Steps.Select(step => step.SemitoneOffset).ToArray() ?? [];
         var pitchClasses = Harmony.PitchClassSet(rootPitch, steps);
         var rows = new List<FretStringRowViewModel>();
         foreach (var guitarString in tuning.Strings.OrderBy(item => item.StringIndex))
@@ -230,11 +234,11 @@ public sealed class FretboardViewModel : ViewModelBase
             {
                 var midi = guitarString.Midi + fret;
                 var pitchClass = NoteSpelling.Wrap(midi);
-                var degree = Harmony.DegreeAt(rootPitch, pitchClass, scale) ?? "";
-                var note = Harmony.NoteAt(rootPitch, flat, scale, pitchClass);
+                var degree = scale == null ? "" : Harmony.DegreeAt(rootPitch, pitchClass, scale) ?? "";
+                var note = scale == null ? NoteSpelling.Name(pitchClass, flat) : Harmony.NoteAt(rootPitch, flat, scale, pitchClass);
                 var key = (guitarString.StringIndex, fret);
                 var onNeck = neck.Contains(key) || pitchClasses.Contains(pitchClass);
-                var isRootPitch = pitchClass == rootPitch.Value;
+                var isRootPitch = scale != null && pitchClass == rootPitch.Value;
                 var cell = new FretCellViewModel(
                     board,
                     guitarString.StringIndex,

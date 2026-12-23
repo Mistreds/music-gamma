@@ -23,7 +23,7 @@ public sealed partial class TabStaffViewModel
     public string FragmentLabel => selecting
         ? anchor == null ? "Выберите начало" : $"От {anchor + 1} · выберите конец"
         : fragment ? $"Снять {Start + 1}–{Start + ActiveNotes.Count}" : "Фрагмент";
-    public string Warning => IsCustom
+    public string Warning => scale == null || root == null ? "" : IsCustom
         ? (Notes.Any(n => n.Degree == "") ? "Есть ноты вне гаммы." : "")
         : ExercisePlan.Check(generated, scale, root);
 
@@ -101,6 +101,12 @@ public sealed partial class TabStaffViewModel
 
     private void NotifyRange()
     {
+        if (root == null)
+        {
+            // A fragment starts on beat one, regardless of its original bar.
+            for (int i = 0; i < Columns.Count; i++)
+                Columns[i].BarStart = i > Start && i < Start + ActiveNotes.Count && (i - Start) % 8 == 0;
+        }
         this.RaisePropertyChanged(nameof(Selecting));
         this.RaisePropertyChanged(nameof(FragmentLabel));
         this.RaisePropertyChanged(nameof(Progress));

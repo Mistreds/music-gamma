@@ -21,7 +21,7 @@ public sealed class ChordDiagram : Control
         AvaloniaProperty.Register<ChordDiagram, ChordResult?>(nameof(Result));
 
     static ChordDiagram() => AffectsRender<ChordDiagram>(ChordProperty, TargetProperty, ToneProperty, ResultProperty);
-    public ChordDiagram() => ActualThemeVariantChanged += (_, _) => InvalidateVisual();
+    public ChordDiagram() => ResourcesChanged += (_, _) => InvalidateVisual();
 
     public GuitarChord? Chord { get => GetValue(ChordProperty); set => SetValue(ChordProperty, value); }
     public ChordString? Target { get => GetValue(TargetProperty); set => SetValue(TargetProperty, value); }

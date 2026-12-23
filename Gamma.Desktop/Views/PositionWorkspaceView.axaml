@@ -1,29 +1,56 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Gamma.Desktop.ViewModels"
+             xmlns:training="using:Gamma.Core.Training"
              xmlns:views="using:Gamma.Desktop.Views"
              x:Class="Gamma.Desktop.Views.PositionWorkspaceView"
              x:DataType="vm:MainWindowViewModel" x:CompileBindings="True">
   <Grid RowDefinitions="*,Auto">
-    <Grid IsVisible="{Binding !Progress.Visible}" Classes="exercise" RowDefinitions="Auto,Auto,1.58*,Auto,Auto,*,Auto">
+    <Grid IsVisible="{Binding !Progress.Visible}" IsEnabled="{Binding !#WorkoutOverlay.IsVisible}" Classes="exercise" RowDefinitions="Auto,Auto,1.58*,Auto,Auto,*,Auto">
       <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
-        <Border Classes="badge">
+        <StackPanel Grid.ColumnSpan="2" Spacing="3" IsVisible="{Binding IsWorkout}">
+          <TextBlock Classes="accent" Text="{Binding Workout.Heading}"/>
+          <TextBlock Classes="title" Text="{Binding Workout.Title}"/>
+        </StackPanel>
+        <Border Classes="badge" IsVisible="{Binding IsPractice}">
           <TextBlock Classes="accent" FontSize="24" Text="{Binding Workspace.Tonic}" VerticalAlignment="Center" HorizontalAlignment="Center"/>
         </Border>
-        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2" IsVisible="{Binding IsPractice}">
           <TextBlock Classes="kicker" Text="ТРЕНАЖЁР" LetterSpacing="1.5"/>
           <TextBlock Classes="title" TextTrimming="CharacterEllipsis" Text="{Binding Workspace.Name}"/>
         </StackPanel>
+        <StackPanel Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="16" IsVisible="{Binding IsDrills}">
+          <ComboBox Width="310" ItemsSource="{Binding Drills}" SelectedItem="{Binding SelectedDrill, Mode=TwoWay}"
+                    AutomationProperties.Name="Упражнение" MaxDropDownHeight="440" Padding="12,5">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="training:TechniqueDrill">
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="accent" FontSize="12" Text="{Binding Group}"/>
+                  <TextBlock FontWeight="SemiBold" FontSize="18" Text="{Binding Name}"/>
+                </StackPanel>
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+          <StackPanel Spacing="3" VerticalAlignment="Center">
+            <TextBlock Classes="kicker" Text="Начальный лад"/>
+            <NumericUpDown Width="112" Minimum="1" Maximum="{Binding LastDrillStart}" FormatString="0"
+                           Value="{Binding DrillStart, Mode=TwoWay}" AutomationProperties.Name="Начальный лад"/>
+          </StackPanel>
+        </StackPanel>
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-          <ComboBox ItemsSource="{Binding Player.Modes}" SelectedIndex="{Binding Player.ModeIndex, Mode=TwoWay}" Width="168" AutomationProperties.Name="Режим занятия"/>
-          <TextBlock Foreground="{DynamicResource ThemePlayBrush}" FontWeight="Bold" FontSize="27" Text="{Binding Workspace.CurrentName}"/>
+          <ComboBox IsVisible="{Binding !IsWorkout}" ItemsSource="{Binding Player.Modes}" SelectedIndex="{Binding Player.ModeIndex, Mode=TwoWay}" Width="168" AutomationProperties.Name="Режим занятия"/>
+          <StackPanel IsVisible="{Binding IsWorkout}" VerticalAlignment="Center">
+            <TextBlock Classes="accent" Text="{Binding Workout.Detail}"/>
+            <TextBlock Classes="muted" Text="{Binding Workout.ModeText}"/>
+          </StackPanel>
+          <TextBlock Foreground="{DynamicResource ThemePlayBrush}" FontWeight="Bold" FontSize="27" Text="{Binding Exercise.CurrentName}"/>
           <StackPanel VerticalAlignment="Center">
-            <TextBlock Classes="muted" Text="{Binding Workspace.Location}"/>
-            <TextBlock Classes="accent" FontSize="11" Text="{Binding Workspace.Movement}"/>
+            <TextBlock Classes="muted" Text="{Binding Exercise.Location}"/>
+            <TextBlock Classes="accent" FontSize="11" Text="{Binding Exercise.Movement}"/>
           </StackPanel>
         </StackPanel>
       </Grid>
-      <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6" IsEnabled="{Binding !IsLoading}">
+      <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6" IsEnabled="{Binding !IsLoading}" IsVisible="{Binding IsPractice}">
         <StackPanel Orientation="Horizontal" Spacing="6">
           <ComboBox Width="72" AutomationProperties.Name="Тоника" ItemsSource="{Binding Catalog.RootNames}"
                     SelectedItem="{Binding RootId, Mode=TwoWay}"/>
@@ -54,24 +81,82 @@
           </StackPanel>
         </Border>
       </Grid>
-      <views:FretboardView Grid.Row="2" DataContext="{Binding Workspace.Fretboard}"/>
+      <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" IsVisible="{Binding IsDrills}">
+        <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding SelectedDrill.Cue}"/>
+        <Button Grid.Column="1" Classes="chip" VerticalAlignment="Center" Content="Как играть ▾">
+          <Button.Flyout>
+            <Flyout>
+              <StackPanel Spacing="10" Width="340">
+                <TextBlock Classes="section" Text="{Binding SelectedDrill.Name}"/>
+                <TextBlock Classes="body" Text="{Binding SelectedDrill.Practice}"/>
+                <TextBlock Classes="muted" TextWrapping="Wrap" Text="1 — указательный, 2 — средний, 3 — безымянный, 4 — мизинец. Многоточие на грифе означает смену пальца."/>
+                <TextBlock Classes="muted" TextWrapping="Wrap" Text="Стрелки под табулатурой показывают штрих медиатора. Играйте по две ноты на долю."/>
+                <TextBlock Classes="accent" TextWrapping="Wrap" Text="Для меньшей растяжки увеличьте номер начального лада. При дискомфорте остановитесь."/>
+              </StackPanel>
+            </Flyout>
+          </Button.Flyout>
+        </Button>
+        <Button Grid.Column="2" VerticalAlignment="Center" Command="{Binding DrillTempoCommand}" IsEnabled="{Binding Player.CanChangeBpm}"
+                ToolTip.Tip="Установить рекомендуемый темп для первого прохода"
+                Content="{Binding SelectedDrill.Bpm, StringFormat='Задать {0} BPM'}"/>
+      </Grid>
+      <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" IsVisible="{Binding IsWorkout}" ColumnSpacing="8">
+        <TextBlock Text="{Binding Workout.Cue}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+        <Button Grid.Column="1" Classes="chip" Content="{Binding Workout.LabelText}" Command="{Binding Workout.LabelCommand}"/>
+        <Button Grid.Column="2" Content="К программе" Command="{Binding NavigateCommand}" CommandParameter="profile"/>
+      </Grid>
+      <views:FretboardView Grid.Row="2" DataContext="{Binding Exercise.Fretboard}"/>
       <Grid Grid.Row="3" ColumnDefinitions="*,Auto">
+        <Grid IsVisible="{Binding IsWorkout}" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+          <TextBlock Classes="accent" Text="{Binding Workout.Summary}" VerticalAlignment="Center"/>
+          <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Workout.NextTitle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+          <Button Grid.Column="2" Classes="chip" IsVisible="{Binding Workout.HasNext}" Command="{Binding Workout.NextCommand}" Content="Пропустить"/>
+        </Grid>
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-          <Button Classes="chip" Content="Назад" IsVisible="{Binding CanReturn}" Command="{Binding ReturnCommand}" ToolTip.Tip="Вернуть упражнение и темп"/>
-          <Button Classes="chip" Content="{Binding Player.TempoNotice}" IsVisible="{Binding Player.Timed}">
+          <Panel IsVisible="{Binding !IsWorkout}">
+            <Button Classes="chip" Content="Назад" IsVisible="{Binding CanReturn}" Command="{Binding ReturnCommand}" ToolTip.Tip="Вернуть упражнение и темп"/>
+          </Panel>
+          <Button Classes="chip" Classes.selected="{Binding Player.RampEnabled}" Content="{Binding Player.TempoNotice}" IsVisible="{Binding !Player.Study}"
+                  AutomationProperties.Name="Автотемп" ToolTip.Tip="Настроить ускорение по тактам">
             <Button.Flyout>
               <Flyout>
-                <StackPanel Spacing="8">
-                  <CheckBox Content="+5 BPM за 3 чистых повтора" IsChecked="{Binding Player.AutoTempo, Mode=TwoWay}"/>
-                  <TextBlock Classes="muted" Text="Цель, BPM"/>
-                  <NumericUpDown Minimum="48" Maximum="160" Value="{Binding Player.TargetBpm, Mode=TwoWay}" FormatString="0"/>
+                <StackPanel Spacing="10" Width="305">
+                  <TextBlock Classes="section" Text="Автотемп"/>
+                  <CheckBox Content="Ускорять по тактам" IsChecked="{Binding Player.RampEnabled, Mode=TwoWay}"/>
+                  <Grid ColumnDefinitions="*,132" RowDefinitions="Auto,Auto,Auto" RowSpacing="7">
+                    <TextBlock VerticalAlignment="Center" Text="Тактов до прибавки"/>
+                    <NumericUpDown Grid.Column="1" Minimum="1" Maximum="128" Value="{Binding Player.RampBars, Mode=TwoWay}"
+                                   FormatString="0" AutomationProperties.Name="Тактов до ускорения"/>
+                    <TextBlock Grid.Row="1" VerticalAlignment="Center" Text="Прибавлять, BPM"/>
+                    <NumericUpDown Grid.Row="1" Grid.Column="1" Minimum="1" Maximum="112" Value="{Binding Player.RampIncrement, Mode=TwoWay}"
+                                   FormatString="0" AutomationProperties.Name="Шаг ускорения"/>
+                    <TextBlock Grid.Row="2" VerticalAlignment="Center" Text="До темпа, BPM"/>
+                    <NumericUpDown Grid.Row="2" Grid.Column="1" Minimum="48" Maximum="160" Value="{Binding Player.TargetBpm, Mode=TwoWay}"
+                                   FormatString="0" AutomationProperties.Name="Целевой темп"/>
+                  </Grid>
+                  <Panel IsVisible="{Binding !IsWorkout}">
+                    <CheckBox IsVisible="{Binding Player.Timed}" Content="+5 BPM за 3 чистых повтора" IsChecked="{Binding Player.AutoTempo, Mode=TwoWay}"/>
+                  </Panel>
+                  <TextBlock Classes="muted" TextWrapping="Wrap" Text="Отсчёт и паузы не считаются. Каждый повтор начинается с нового такта."/>
+                  <TextBlock Classes="accent" TextWrapping="Wrap" Text="{Binding Player.RampHint}"/>
                 </StackPanel>
               </Flyout>
             </Button.Flyout>
           </Button>
-          <Button Classes="chip" Content="Прогресс" Command="{Binding ProgressCommand}"/>
+          <Button Classes="chip" IsVisible="{Binding !IsWorkout}" Content="Прогресс" Command="{Binding ProgressCommand}"/>
         </StackPanel>
-        <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+        <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="12" VerticalAlignment="Center" IsVisible="{Binding IsDrills}">
+          <Border Classes="segment">
+            <StackPanel Orientation="Horizontal" Spacing="2">
+              <Button Classes="chip" Classes.selected="{Binding DrillFingers}" Content="Пальцы" Command="{Binding DrillLabelCommand}" CommandParameter="fingers"/>
+              <Button Classes="chip" Classes.selected="{Binding !DrillFingers}" Content="Ноты" Command="{Binding DrillLabelCommand}" CommandParameter="notes"/>
+            </StackPanel>
+          </Border>
+          <CheckBox Grid.Column="1" Content="Приблизить" IsChecked="{Binding DrillZoom, Mode=TwoWay}"/>
+          <TextBlock Grid.Column="2" Classes="muted" TextWrapping="Wrap" VerticalAlignment="Center"
+                     IsVisible="{Binding IsStretch}" Text="Выше по грифу лады ближе. При боли остановитесь."/>
+        </Grid>
+        <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center" IsVisible="{Binding IsPractice}">
         <Ellipse Width="10" Height="10" Fill="{DynamicResource ThemeAccentBrush}"/>
         <TextBlock Classes="muted" Text="Тоника"/>
         <Ellipse Margin="12,0,0,0" Width="11" Height="11" Fill="{DynamicResource ThemePlayBrush}"/>
@@ -86,26 +171,65 @@
       <Grid Grid.Row="4" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
         <StackPanel Orientation="Horizontal" Spacing="8">
           <TextBlock Classes="section" Text="Табулатура" VerticalAlignment="Center"/>
-          <TextBlock Classes="muted" Text="{Binding Workspace.Tab.SourceLabel}" VerticalAlignment="Center"/>
-          <ComboBox ItemsSource="{Binding Workspace.Tab.RangeNames}" IsVisible="{Binding !Workspace.Tab.IsCustom}" Width="160"
-                    SelectedIndex="{Binding Workspace.Tab.RangeIndex, Mode=TwoWay}" AutomationProperties.Name="Границы упражнения"/>
-          <Button Classes="chip" Classes.selected="{Binding Workspace.Tab.Selecting}" Content="{Binding Workspace.Tab.FragmentLabel}"
-                  IsEnabled="{Binding Workspace.Tab.HasSteps}" Command="{Binding FragmentCommand}"/>
+          <TextBlock Classes="muted" Text="{Binding Exercise.Tab.SourceLabel}" VerticalAlignment="Center"/>
+          <Panel IsVisible="{Binding IsPractice}">
+            <ComboBox ItemsSource="{Binding Workspace.Tab.RangeNames}" IsVisible="{Binding Workspace.Tab.HasRanges}" Width="160"
+                      SelectedIndex="{Binding Workspace.Tab.RangeIndex, Mode=TwoWay}" AutomationProperties.Name="Границы упражнения"/>
+          </Panel>
+          <Button IsVisible="{Binding !IsWorkout}" Classes="chip" Classes.selected="{Binding Exercise.Tab.Selecting}" Content="{Binding Exercise.Tab.FragmentLabel}"
+                  IsEnabled="{Binding Exercise.Tab.HasSteps}" Command="{Binding FragmentCommand}"/>
         </StackPanel>
         <TextBlock Grid.Column="1" Classes="warning" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                   Text="{Binding Workspace.Tab.Warning}" ToolTip.Tip="{Binding Workspace.Tab.Warning}"/>
-        <TextBlock Grid.Column="2" Classes="muted" VerticalAlignment="Center" Text="{Binding Workspace.Tab.Progress}"/>
+                   Text="{Binding Exercise.Tab.Warning}" ToolTip.Tip="{Binding Exercise.Tab.Warning}"/>
+        <TextBlock Grid.Column="2" Classes="muted" VerticalAlignment="Center" Text="{Binding Exercise.Tab.Progress}"/>
       </Grid>
-      <views:TabStaffView Grid.Row="5" DataContext="{Binding Workspace.Tab}"/>
-      <Grid Grid.Row="6" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+      <views:TabStaffView Grid.Row="5" DataContext="{Binding Exercise.Tab}"/>
+      <Grid Grid.Row="6" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="10">
         <TextBlock Classes="accent" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding Player.Feedback}" ToolTip.Tip="{Binding Player.Feedback}"/>
-        <Button Grid.Column="2" Classes="chip" Content="Играть самостоятельно" IsVisible="{Binding Player.NeedsInput}" Command="{Binding Player.IndependentCommand}"/>
-        <Button Grid.Column="1" Classes="chip" Content="Проверить вход" IsVisible="{Binding Player.Checking}" Command="{Binding NavigateCommand}" CommandParameter="settings"/>
+        <TextBlock Grid.Column="1" Text="{Binding Reward}" Foreground="{DynamicResource ThemePlayBrush}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        <Panel Grid.Column="3" IsVisible="{Binding !IsWorkout}">
+          <Button Classes="chip" Content="Играть самостоятельно" IsVisible="{Binding Player.NeedsInput}" Command="{Binding Player.IndependentCommand}"/>
+        </Panel>
+        <Button Grid.Column="2" Classes="chip" Content="Проверить вход" IsVisible="{Binding Player.Checking}" Command="{Binding NavigateCommand}" CommandParameter="settings"/>
       </Grid>
     </Grid>
     <views:ProgressView Grid.RowSpan="2" IsVisible="{Binding Visible}" DataContext="{Binding Progress}"/>
-    <Panel Grid.Row="1" IsVisible="{Binding !Progress.Visible}" IsEnabled="{Binding !IsLoading}">
-      <views:PlayerBarView IsEnabled="{Binding !$parent[Panel].((vm:MainWindowViewModel)DataContext).Workspace.Tab.Selecting}" DataContext="{Binding Player}"/>
+    <Panel Grid.Row="1" IsVisible="{Binding !Progress.Visible}" IsEnabled="{Binding !#WorkoutOverlay.IsVisible}">
+      <Panel IsEnabled="{Binding !IsLoading}">
+        <views:PlayerBarView IsEnabled="{Binding !$parent[Panel].((vm:MainWindowViewModel)DataContext).Exercise.Tab.Selecting}" DataContext="{Binding Player}"/>
+      </Panel>
+    </Panel>
+    <Panel Grid.RowSpan="2" x:Name="WorkoutOverlay" IsVisible="{Binding Workout.BlockInput, FallbackValue=False, TargetNullValue=False}">
+      <Border Background="#990C0D10" IsVisible="{Binding Workout.Busy}">
+        <TextBlock Classes="section" Text="Подготовка задания…" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      </Border>
+      <Panel Background="#AA080B12" IsVisible="{Binding Workout.ResultVisible}" KeyboardNavigation.TabNavigation="Cycle">
+        <Border Classes="panel" Width="490" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="24">
+          <StackPanel Spacing="11" TextBlock.TextAlignment="Center">
+            <TextBlock Classes="kicker" Text="{Binding Workout.Heading}"/>
+            <TextBlock IsVisible="{Binding Workout.ShowStars}" Text="{Binding Workout.Stars}" Foreground="{DynamicResource ThemePlayBrush}" FontSize="43" LetterSpacing="8"/>
+            <TextBlock Classes="title" Text="{Binding Workout.ResultTitle}"/>
+            <TextBlock Text="{Binding Workout.ResultDetail}" TextWrapping="Wrap"/>
+            <TextBlock IsVisible="{Binding Workout.HasReward}" Text="{Binding Workout.Reward}" FontWeight="SemiBold"
+                       Foreground="{DynamicResource ThemePlayBrush}" TextWrapping="Wrap"/>
+            <TextBlock IsVisible="{Binding Workout.HasUnlock}" Text="{Binding Workout.Unlock}" FontWeight="SemiBold"
+                       Foreground="{DynamicResource ThemePlayBrush}" TextWrapping="Wrap"/>
+            <StackPanel Spacing="5" IsVisible="{Binding Workout.ShowStars}">
+              <TextBlock Text="{Binding Workout.LevelText}" Classes="muted"/>
+              <ProgressBar Height="6" Value="{Binding Workout.LevelXp, Mode=OneWay}" Maximum="100" Foreground="{DynamicResource ThemePlayBrush}"/>
+            </StackPanel>
+            <TextBlock Classes="accent" Text="{Binding Workout.Summary}"/>
+            <Border Height="1" Background="{DynamicResource ThemeLineBrush}"/>
+            <TextBlock Text="{Binding Workout.NextTitle}" IsVisible="{Binding Workout.HasNext}" TextWrapping="Wrap"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8">
+              <Button Content="Повторить" Command="{Binding Workout.RetryCommand}"/>
+              <Button Classes="primary" IsVisible="{Binding Workout.HasNext}" Content="{Binding Workout.NextText}" Command="{Binding Workout.NextCommand}"/>
+              <Button IsVisible="{Binding Workout.Counting}" Content="Пауза" Command="{Binding Workout.WaitCommand}"/>
+            </StackPanel>
+            <Button Classes="chip" Content="Вернуться в профиль" HorizontalAlignment="Center" Command="{Binding NavigateCommand}" CommandParameter="profile"/>
+          </StackPanel>
+        </Border>
+      </Panel>
     </Panel>
   </Grid>
 </UserControl>

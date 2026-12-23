@@ -5,12 +5,20 @@ namespace Gamma.Tests.Theory;
 public sealed class ThemeTests
 {
     [Fact]
-    public void KeepsLightAndDarkPreferencesAcrossUpgrade()
+    public void RecognizesEachPaletteAndKeepsItsBrightness()
     {
-        Assert.Equal(["studio", "paper"], ThemeCatalog.All.Select(theme => theme.Id));
-        Assert.Equal("paper", ThemeCatalog.Parse("paper"));
-        foreach (var dark in new[] { "studio", "forest", "stage", "ocean", "sunburst" })
-            Assert.Equal("studio", ThemeCatalog.Parse(dark));
+        Assert.Equal(["studio", "ocean", "forest", "stage"],
+            ThemeCatalog.All.Where(t => t.Scheme == "dark").Select(t => t.Id));
+        Assert.Equal(["paper", "glacier", "maple", "sakura"],
+            ThemeCatalog.All.Where(t => t.Scheme == "light").Select(t => t.Id));
+        foreach (var theme in ThemeCatalog.All)
+            Assert.Equal(theme.Id, ThemeCatalog.Parse(theme.Id));
+    }
+
+    [Fact]
+    public void UnknownOrRetiredPreferencesUseStudio()
+    {
+        Assert.Equal("studio", ThemeCatalog.Parse("sunburst"));
         Assert.Equal("studio", ThemeCatalog.Parse("nope"));
         Assert.Equal("studio", ThemeCatalog.Parse(null));
     }

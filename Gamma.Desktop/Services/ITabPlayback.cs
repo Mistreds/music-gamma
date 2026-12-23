@@ -1,3 +1,4 @@
+using Gamma.Audio.Output;
 using Gamma.Core.Audio;
 
 namespace Gamma.Desktop.Services;
@@ -9,6 +10,7 @@ namespace Gamma.Desktop.Services;
 public interface ITabPlayback : IRhythmPlayback
 {
     bool OutputAvailable { get; }
+    IAudioDevices? Devices => null;
     event Action<int>? IndexChanged;
     event Action<PlaybackPulse>? Pulse;
     void ScheduleTempo(double? bpm);
@@ -25,11 +27,15 @@ public interface ITabPlayback : IRhythmPlayback
 
     void SetMusicVolume(double volume);
 
+    void SetClickVolume(double volume);
+
     void SetMetronome(bool enabled, bool eighths = false);
 
     void SetClickSounds(IReadOnlyList<string> soundIds);
 
     void PreviewClick(string soundId);
+
+    void PreviewMetronome();
 
     void BeginSequence(IReadOnlyList<int> midiNotes, double bpm, bool loop, bool resume, PlaybackOptions options = default);
 

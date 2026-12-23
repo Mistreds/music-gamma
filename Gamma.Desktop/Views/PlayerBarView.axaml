@@ -5,7 +5,18 @@
              x:Class="Gamma.Desktop.Views.PlayerBarView"
              x:DataType="vm:PlayerBarViewModel" x:CompileBindings="True">
   <Border Classes="bar" BorderThickness="0,1,0,0">
-    <Grid ColumnDefinitions="Auto,Auto,1.15*,*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
+    <Grid ColumnSpacing="8">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="1.15*"/>
+        <ColumnDefinition Width="*" MinWidth="78"/>
+        <ColumnDefinition Width="*" MinWidth="104"/>
+        <ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="Auto"/>
+      </Grid.ColumnDefinitions>
       <Button Classes="primary" MinWidth="135" VerticalAlignment="Center" Height="41"
               IsEnabled="{Binding HasNotes}" Command="{Binding TogglePlayPauseCommand}" ToolTip.Tip="Играть или приостановить · Пробел">
         <StackPanel Orientation="Horizontal" Spacing="8">
@@ -19,23 +30,28 @@
         <PathIcon Width="16" Height="16" Data="M0 0H3V16H0Z M16 0L5 8L16 16Z"/>
       </Button>
       <StackPanel IsEnabled="{Binding !Study}" Grid.Column="2" MaxWidth="240">
-        <TextBlock Classes="kicker" Text="{Binding Bpm, StringFormat='{}{0:0} BPM'}"/>
-        <Slider Height="40" Margin="0,-5,0,-3" Minimum="48" Maximum="160" TickFrequency="1" IsSnapToTickEnabled="True"
-                Value="{Binding Bpm, Mode=TwoWay}" AutomationProperties.Name="Темп"/>
+        <TextBlock Classes="kicker" Text="{Binding LiveBpm, StringFormat='{}{0:0} BPM'}"/>
+        <Slider IsEnabled="{Binding CanChangeBpm}" Height="40" Margin="0,-5,0,-3" Minimum="48" Maximum="160" TickFrequency="1" IsSnapToTickEnabled="True"
+                Value="{Binding LiveBpm, Mode=TwoWay}" AutomationProperties.Name="Темп"/>
       </StackPanel>
       <StackPanel Grid.Column="3" MaxWidth="195">
-        <TextBlock Classes="kicker" Text="{Binding VolumeText}"/>
+        <TextBlock Classes="kicker" Text="{Binding MusicVolumePercent, StringFormat='Гитара {0:0}%'}"/>
         <Slider Height="40" Margin="0,-5,0,-3" Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True"
-                Value="{Binding MusicVolumePercent, Mode=TwoWay}" AutomationProperties.Name="Громкость"/>
+                Value="{Binding MusicVolumePercent, Mode=TwoWay}" AutomationProperties.Name="Громкость гитары"/>
       </StackPanel>
-      <CheckBox Grid.Column="4" Content="Повтор" IsChecked="{Binding Loop, Mode=TwoWay}" VerticalAlignment="Center"/>
-      <ComboBox Grid.Column="5" VerticalAlignment="Center" IsEnabled="{Binding CanSetPause}"
+      <StackPanel Grid.Column="4" MaxWidth="195">
+        <TextBlock Classes="kicker" Text="{Binding ClickVolumePercent, StringFormat='Метроном {0:0}%'}"/>
+        <Slider Height="40" Margin="0,-5,0,-3" Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True"
+                Value="{Binding ClickVolumePercent, Mode=TwoWay}" AutomationProperties.Name="Громкость метронома"/>
+      </StackPanel>
+      <CheckBox Grid.Column="5" Content="Повтор" IsEnabled="{Binding !Guided}" IsChecked="{Binding Loop, Mode=TwoWay}" VerticalAlignment="Center"/>
+      <ComboBox Grid.Column="6" VerticalAlignment="Center" IsEnabled="{Binding CanSetPause}"
                 ItemsSource="{Binding PauseChoices}" SelectedIndex="{Binding PauseBars, Mode=TwoWay}"
                 AutomationProperties.Name="Пауза между проходами" ToolTip.Tip="Пауза между проходами в тактах 4/4"/>
-      <CheckBox IsEnabled="{Binding !Study}" Grid.Column="6" Content="Метроном" IsChecked="{Binding Metronome, Mode=TwoWay}" VerticalAlignment="Center"/>
-      <ComboBox Grid.Column="7" VerticalAlignment="Center" IsEnabled="{Binding !Study}"
+      <CheckBox IsEnabled="{Binding !Study}" Grid.Column="7" Content="Метроном" IsChecked="{Binding Metronome, Mode=TwoWay}" VerticalAlignment="Center"/>
+      <ComboBox Grid.Column="8" VerticalAlignment="Center" IsEnabled="{Binding !Study}"
                 SelectedIndex="{Binding MetronomeDivisionIndex, Mode=TwoWay}"
-                AutomationProperties.Name="Ритм метронома" ToolTip.Tip="Четверти — 4 удара за такт, восьмые — 8">
+                AutomationProperties.Name="Деление доли метронома" ToolTip.Tip="Размер 4/4. Каждый круг начинается на «раз». 1/4 — по долям, 1/8 — с дополнительными щелчками между долями.">
         <ComboBoxItem Content="1/4"/>
         <ComboBoxItem Content="1/8"/>
       </ComboBox>

@@ -1,4 +1,4 @@
-using Avalonia.Media;
+using Gamma.Desktop.Services;
 using ReactiveUI;
 
 namespace Gamma.Desktop.ViewModels;
@@ -24,7 +24,7 @@ public sealed class SelectableItem : ReactiveObject
 
     public bool HasSubtitle { get; }
 
-    public IBrush? Swatch { get; set; }
+    public ThemeSwatch? Swatch { get; init; }
 
     public ReactiveCommand<Unit, Unit> SelectCommand { get; }
 

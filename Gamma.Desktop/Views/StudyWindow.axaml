@@ -2,19 +2,22 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Gamma.Desktop.ViewModels"
         x:Class="Gamma.Desktop.Views.StudyWindow" x:DataType="vm:MainWindowViewModel"
-        x:CompileBindings="True" Title="Gamma · Разбор" ShowInTaskbar="False"
+        x:CompileBindings="True" Title="Грифон · Разбор" Icon="/Assets/griffin.png" ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner" Width="460" Height="400" MinWidth="420" MinHeight="370">
   <Grid Margin="24,18" RowDefinitions="Auto,*,Auto,Auto,Auto" RowSpacing="12">
     <Grid ColumnDefinitions="*,Auto">
       <TextBlock Classes="kicker" Text="СЫГРАЙТЕ НОТУ" LetterSpacing="1.5"/>
-      <TextBlock Grid.Column="1" Classes="accent" Text="{Binding Workspace.Tab.Progress}"/>
+      <TextBlock Grid.Column="1" Classes="accent" Text="{Binding Exercise.Tab.Progress}"/>
     </Grid>
     <Viewbox Grid.Row="1">
       <TextBlock x:Name="Pitch" FontSize="120" FontWeight="Bold"
-                 Foreground="{DynamicResource ThemePlayBrush}" Text="{Binding Workspace.CurrentName}"/>
+                 Foreground="{DynamicResource ThemePlayBrush}" Text="{Binding Exercise.CurrentName}"/>
     </Viewbox>
     <Border Grid.Row="2" Classes="panel" Padding="12">
-      <TextBlock FontSize="21" FontWeight="SemiBold" TextAlignment="Center" Text="{Binding Workspace.StudyLocation}"/>
+      <StackPanel Spacing="3">
+        <TextBlock FontSize="21" FontWeight="SemiBold" TextAlignment="Center" Text="{Binding Exercise.StudyLocation}"/>
+        <TextBlock x:Name="Stroke" Classes="accent" TextAlignment="Center" IsVisible="{Binding !IsPractice}" Text="{Binding Exercise.Current.Movement}"/>
+      </StackPanel>
     </Border>
     <TextBlock Grid.Row="3" MinHeight="44" TextAlignment="Center" TextWrapping="Wrap"
                FontSize="16" Text="{Binding Player.Feedback}"/>

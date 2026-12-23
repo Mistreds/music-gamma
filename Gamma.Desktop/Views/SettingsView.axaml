@@ -7,6 +7,22 @@
   <ScrollViewer>
     <StackPanel Margin="24,20" Spacing="18">
       <TextBlock Classes="title" Text="Настройки"/>
+      <Border Classes="panel" DataContext="{Binding Output}" x:DataType="vm:AudioOutputViewModel"
+              IsVisible="{Binding SupportsAsio}">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="section" Text="Выход звука"/>
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" IsEnabled="{Binding !Busy}">
+            <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Outputs}" SelectedIndex="{Binding OutputIndex, Mode=TwoWay}"
+                      AutomationProperties.Name="Аудиовыход"/>
+            <Button Grid.Column="1" Content="Найти выходы" Command="{Binding RefreshCommand}"/>
+            <Button Grid.Column="2" Content="Проверить выход" Command="{Binding TestCommand}"/>
+          </Grid>
+          <ComboBox HorizontalAlignment="Stretch" IsVisible="{Binding UseAsio}" IsEnabled="{Binding !Busy}"
+                    ItemsSource="{Binding Pairs}" SelectedIndex="{Binding Pair, Mode=TwoWay}"
+                    PlaceholderText="Выберите выходы ASIO" AutomationProperties.Name="Каналы выхода ASIO"/>
+          <TextBlock TextWrapping="Wrap" Classes="muted" Text="{Binding Message}"/>
+        </StackPanel>
+      </Border>
       <Border Classes="panel" DataContext="{Binding Input}" x:DataType="vm:GuitarInputViewModel">
         <StackPanel Spacing="8">
           <TextBlock Classes="section" Text="Вход для гитары"/>
@@ -31,25 +47,39 @@
       <Border Classes="panel">
         <StackPanel Spacing="12">
           <TextBlock Classes="section" Text="Оформление"/>
-          <CheckBox Content="Упрощённые названия на грифе" IsChecked="{Binding Simplified, Mode=TwoWay}"/>
-          <ItemsControl ItemsSource="{Binding Themes}">
-            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="8"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl ItemsSource="{Binding Themes}" Margin="-4" AutomationProperties.Name="Цветовая схема">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:SelectableItem">
-                <Button Classes.selected="{Binding IsSelected}" Command="{Binding SelectCommand}">
-                  <StackPanel Orientation="Horizontal" Spacing="9">
-                    <Ellipse Fill="{Binding Swatch}" Stroke="{DynamicResource ThemeStringBrush}" Width="16" Height="16"/>
-                    <TextBlock Text="{Binding Label}"/>
-                  </StackPanel>
+                <Button Classes.selected="{Binding IsSelected}" Command="{Binding SelectCommand}"
+                        AutomationProperties.Name="{Binding Label}" Margin="4" Padding="8"
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                    <Border Background="{Binding Swatch.Board}" CornerRadius="5" ClipToBounds="True">
+                      <Canvas Width="60" Height="34">
+                        <Path Width="60" Height="34" Stroke="{Binding Swatch.Strings}" StrokeThickness="1"
+                              Data="M0 7.5H60 M0 17.5H60 M0 27.5H60 M20.5 0V34 M40.5 0V34"/>
+                        <Ellipse Canvas.Left="4" Canvas.Top="11" Width="13" Height="13" Fill="{Binding Swatch.Tonic}"/>
+                        <Ellipse Canvas.Left="44" Canvas.Top="1" Width="13" Height="13" Fill="{Binding Swatch.Play}"/>
+                      </Canvas>
+                    </Border>
+                    <TextBlock Grid.Column="1" Text="{Binding Label}" VerticalAlignment="Center"/>
+                    <PathIcon Grid.Column="2" IsVisible="{Binding IsSelected}" Width="14" Height="14"
+                              Data="M1 7L3 5L6 8L13 1L15 3L6 12Z"/>
+                  </Grid>
                 </Button>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
+          <CheckBox Content="Упрощённые названия на грифе" IsChecked="{Binding Simplified, Mode=TwoWay}"/>
         </StackPanel>
       </Border>
       <Border Classes="panel">
         <StackPanel Spacing="12">
-          <TextBlock Classes="section" Text="Звук метронома"/>
+          <StackPanel Orientation="Horizontal" Spacing="16">
+            <TextBlock Classes="section" Text="Звук метронома" VerticalAlignment="Center"/>
+            <Button Content="Прослушать" Command="{Binding Player.PreviewMetronomeCommand}"/>
+          </StackPanel>
           <TextBlock Classes="muted" Text="Выберите один или несколько звуков. При выборе прозвучит пример." TextWrapping="Wrap"/>
           <ItemsControl ItemsSource="{Binding Player.ClickSounds}">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="7" LineSpacing="7"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>

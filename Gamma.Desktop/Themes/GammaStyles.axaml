@@ -215,7 +215,7 @@
     <Setter Property="Background" Value="{DynamicResource ThemePlayBrush}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource ThemePanel2Brush}"/>
     <Setter Property="BorderThickness" Value="2"/>
-    <Setter Property="BoxShadow" Value="0 0 0 2 #F39246"/>
+    <Setter Property="BoxShadow" Value="{DynamicResource ThemePlayRing}"/>
     <Setter Property="Width" Value="28"/>
     <Setter Property="Height" Value="28"/>
   </Style>

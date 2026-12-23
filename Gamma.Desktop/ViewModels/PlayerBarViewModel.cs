@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using Avalonia.Threading;
+using Gamma.Core.Theory;
 using Gamma.Desktop.Services;
 using ReactiveUI;
 
@@ -25,7 +26,8 @@ public sealed partial class PlayerBarViewModel : ViewModelBase, IDisposable
     private int pauseBars;
     private bool metronome;
     private int metronomeDivisionIndex;
-    private double musicVolumePercent = 80;
+    private double musicVolumePercent = UserSettingDefaults.MusicVolume * 100;
+    private double clickVolumePercent = UserSettingDefaults.ClickVolume * 100;
     private string clickSoundsCsv = "click";
     private string playPauseText = "Играть";
     private bool isPlaying;
@@ -44,6 +46,7 @@ public sealed partial class PlayerBarViewModel : ViewModelBase, IDisposable
         foreach (var sound in ClickSoundCatalog.All)
             ClickSounds.Add(new SelectableItem(sound.Id, sound.Name, null, ToggleClick));
         TogglePlayPauseCommand = ReactiveCommand.CreateFromTask(TogglePlayPauseAsync);
+        PreviewMetronomeCommand = ReactiveCommand.CreateFromTask(() => PreviewClickAsync(null));
         IndependentCommand = ReactiveCommand.Create(() => { ModeIndex = 0; });
         StopCommand = ReactiveCommand.CreateFromTask(StopAsync);
     }
@@ -51,6 +54,8 @@ public sealed partial class PlayerBarViewModel : ViewModelBase, IDisposable
     public ObservableCollection<SelectableItem> ClickSounds { get; } = [];
 
     public ReactiveCommand<Unit, Unit> TogglePlayPauseCommand { get; }
+
+    public ReactiveCommand<Unit, Unit> PreviewMetronomeCommand { get; }
 
     public ReactiveCommand<Unit, Unit> IndependentCommand { get; }
 
@@ -90,6 +95,8 @@ public sealed partial class PlayerBarViewModel : ViewModelBase, IDisposable
             this.RaiseAndSetIfChanged(ref bpm, next);
             playback.SetTempo(next);
             this.RaisePropertyChanged(nameof(TempoText));
+            this.RaisePropertyChanged(nameof(LiveBpm));
+            this.RaisePropertyChanged(nameof(RampHint));
         }
     }
 
@@ -106,6 +113,16 @@ public sealed partial class PlayerBarViewModel : ViewModelBase, IDisposable
     }
 
     public bool CanSetPause => Loop && !Study;
+    private bool guided;
+    public bool Guided
+    {
+        get => guided;
+        internal set
+        {
+            this.RaiseAndSetIfChanged(ref guided, value);
+            this.RaisePropertyChanged(nameof(CanChangeBpm));
+        }
+    }
     public IReadOnlyList<string> PauseChoices { get; } =
         ["Без паузы", "1 такт", "2 такта", "3 такта", "4 такта", "5 тактов", "6 тактов", "7 тактов", "8 тактов"];
 
@@ -151,7 +168,17 @@ public sealed partial class PlayerBarViewModel : ViewModelBase, IDisposable
             var next = Math.Clamp(Math.Round(value), 0, 100);
             this.RaiseAndSetIfChanged(ref musicVolumePercent, next);
             playback.SetMusicVolume(next / 100d);
-            this.RaisePropertyChanged(nameof(VolumeText));
+        }
+    }
+
+    public double ClickVolumePercent
+    {
+        get => clickVolumePercent;
+        set
+        {
+            var next = Math.Clamp(Math.Round(value), 0, 100);
+            this.RaiseAndSetIfChanged(ref clickVolumePercent, next);
+            playback.SetClickVolume(next / 100d);
         }
     }
 
@@ -161,20 +188,18 @@ public sealed partial class PlayerBarViewModel : ViewModelBase, IDisposable
         private set => this.RaiseAndSetIfChanged(ref clickSoundsCsv, value);
     }
 
-    public string TempoText => $"Темп {Bpm.ToString("0", CultureInfo.InvariantCulture)}";
+    public string TempoText => $"Темп {LiveBpm.ToString("0", CultureInfo.InvariantCulture)}";
 
-    public string VolumeText => $"Громкость {MusicVolumePercent.ToString("0", CultureInfo.InvariantCulture)}%";
-
-    public void ApplySettings(int bpmValue, bool loopValue, bool metronomeValue, bool eighths, double volume, IReadOnlyList<string> clickSounds)
+    public void ApplySettings(UserSettingsEntity settings)
     {
-        Bpm = bpmValue;
-        Loop = loopValue;
-        MetronomeDivisionIndex = eighths ? 1 : 0;
-        Metronome = metronomeValue;
-        MusicVolumePercent = volume * 100d;
-        ApplyClickSounds(clickSounds);
-        this.RaisePropertyChanged(nameof(TempoText));
-        this.RaisePropertyChanged(nameof(VolumeText));
+        PauseBars = settings.PauseBars;
+        Bpm = settings.Bpm;
+        Loop = settings.Loop;
+        MetronomeDivisionIndex = settings.MetronomeEighths ? 1 : 0;
+        Metronome = settings.Metronome;
+        MusicVolumePercent = settings.MusicVolume * 100d;
+        ClickVolumePercent = settings.ClickVolume * 100d;
+        ApplyClickSounds(settings.ClickSounds);
     }
 
     public void SetNotes(IReadOnlyList<PlaybackNote> value, bool preservePosition = false, bool versionChanged = false)
@@ -257,7 +282,7 @@ public sealed partial class PlayerBarViewModel : ViewModelBase, IDisposable
         CurrentIndex = index;
     }
 
-    private async Task TogglePlayPauseAsync()
+    internal async Task TogglePlayPauseAsync()
     {
         if (IsPlaying)
         {
@@ -276,14 +301,21 @@ public sealed partial class PlayerBarViewModel : ViewModelBase, IDisposable
         await playback.PlaySessionAsync().ConfigureAwait(false);
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
-            if (start == generation)
-                StartFromUi();
+            if (start != generation) return;
+            if (Timed && !playback.OutputAvailable)
+            {
+                input.Stop();
+                Feedback = "Нет звука для отсчёта. Проверьте выход в настройках.";
+                return;
+            }
+            StartFromUi();
         });
     }
 
     private void StartFromUi()
     {
         playback.SetMusicVolume(MusicVolumePercent / 100d);
+        playback.SetClickVolume(ClickVolumePercent / 100d);
         ApplyMetronome();
         playback.SetClickSounds(SelectedIds());
         if (notes.Length == 0)
@@ -333,14 +365,17 @@ public sealed partial class PlayerBarViewModel : ViewModelBase, IDisposable
         }
 
         PublishClicks();
-        if (!Checking || !IsPlaying) _ = PreviewClickAsync(item.Id);
+        _ = PreviewClickAsync(item.Id);
     }
 
-    private async Task PreviewClickAsync(string id)
+    private async Task PreviewClickAsync(string? id)
     {
+        if (Checking && IsPlaying) return;
         var run = generation;
         await playback.PlaySessionAsync().ConfigureAwait(false);
-        if (run == generation) playback.PreviewClick(id);
+        if (run != generation) return;
+        if (id == null) playback.PreviewMetronome();
+        else playback.PreviewClick(id);
     }
 
     private void ApplyClickSounds(IReadOnlyList<string> ids)
@@ -374,7 +409,6 @@ public sealed partial class PlayerBarViewModel : ViewModelBase, IDisposable
             _ => "Играть",
         };
         this.RaisePropertyChanged(nameof(TempoText));
-        this.RaisePropertyChanged(nameof(VolumeText));
     }
 
 }

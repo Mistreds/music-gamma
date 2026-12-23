@@ -5,13 +5,25 @@
              x:Class="Gamma.Desktop.Views.RhythmView" x:DataType="vm:RhythmViewModel" x:CompileBindings="True">
   <Grid Classes="exercise" RowDefinitions="Auto,Auto,*,Auto,Auto">
     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-      <TextBlock Classes="title" Text="Ритмика" VerticalAlignment="Center"/>
+      <StackPanel Orientation="Horizontal" Spacing="16">
+        <TextBlock Classes="title" Text="Ритмика" VerticalAlignment="Center"/>
+        <Button Content="{Binding ProgramsText}" Command="{Binding ProgramsCommand}" VerticalAlignment="Center"/>
+      </StackPanel>
       <StackPanel Grid.Column="1" IsVisible="{Binding Checking}" Orientation="Horizontal" Spacing="12">
         <TextBlock Classes="muted" MaxWidth="370" TextTrimming="CharacterEllipsis" Text="{Binding Input.Source}" VerticalAlignment="Center"/>
         <ProgressBar Width="86" Height="6" Maximum="100" Value="{Binding Input.Level, Mode=OneWay}" VerticalAlignment="Center"/>
       </StackPanel>
     </Grid>
-    <Border Grid.Row="1" Classes="panel" Padding="16,12">
+    <Border Grid.Row="1" Classes="panel" Padding="16,12" IsVisible="{Binding InProgram}">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+        <StackPanel Spacing="6">
+          <TextBlock Classes="section" Text="{Binding StageTitle}"/>
+          <TextBlock Classes="muted" Text="{Binding StageHint}" TextWrapping="Wrap"/>
+        </StackPanel>
+        <Button Grid.Column="1" IsVisible="{Binding HasNext}" IsEnabled="{Binding CanPlay}" Content="{Binding NextText}" Command="{Binding NextCommand}" VerticalAlignment="Center"/>
+      </Grid>
+    </Border>
+    <Border Grid.Row="1" Classes="panel" Padding="16,12" IsVisible="{Binding !InProgram}">
       <Grid IsEnabled="{Binding CanEdit}" ColumnDefinitions="92,1.2*,*,*,*" ColumnSpacing="12">
         <StackPanel Spacing="5">
           <TextBlock Classes="kicker" Text="Размер"/>
@@ -41,8 +53,24 @@
           <TextBlock Classes="section" Text="{Binding Detail}"/>
           <TextBlock Grid.Column="1" Classes="accent" Text="{Binding Counter}" VerticalAlignment="Center"/>
         </Grid>
-        <views:RhythmLane Grid.Row="1" Margin="0,8" ClipToBounds="True" AutomationProperties.Name="Ритмическая дорожка с длительностями и направлениями ударов"/>
-        <Grid Grid.Row="2" Margin="18,0" ColumnDefinitions="*,Auto" ColumnSpacing="10">
+        <views:RhythmLane Grid.Row="1" IsVisible="{Binding !ResultVisible}" Margin="0,8" ClipToBounds="True" AutomationProperties.Name="Ритмическая дорожка с длительностями и направлениями ударов"/>
+        <StackPanel Grid.Row="1" IsVisible="{Binding ResultVisible}" Margin="20,0" VerticalAlignment="Center" Spacing="20" MaxWidth="720">
+          <TextBlock Classes="title" TextAlignment="Center" TextWrapping="Wrap" Text="{Binding ResultHeading}"/>
+          <ItemsControl ItemsSource="{Binding BarResults}" IsVisible="{Binding Checking}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:RhythmBarResult">
+                <StackPanel Spacing="7" Margin="10,0" TextBlock.TextAlignment="Center">
+                  <TextBlock Classes="muted" Text="{Binding Label}"/>
+                  <TextBlock Classes="section" Text="{Binding Percent, StringFormat='{}{0}%'}"/>
+                  <ProgressBar Margin="9,0" Maximum="100" Value="{Binding Percent, Mode=OneWay}"/>
+                  <TextBlock Classes="muted" Text="{Binding Detail}"/>
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+        <Grid Grid.Row="2" IsVisible="{Binding !ResultVisible}" Margin="18,0" ColumnDefinitions="*,Auto" ColumnSpacing="10">
           <TextBlock Classes="muted" Text="{Binding Legend}" TextWrapping="Wrap"/>
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" IsVisible="{Binding Checking}">
             <Ellipse Width="10" Height="10" StrokeThickness="1.5" Stroke="{DynamicResource ThemeMutedBrush}"/>
@@ -54,23 +82,32 @@
       </Grid>
     </Border>
     <Border Grid.Row="3" Classes="panel" Padding="18,12">
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
         <StackPanel Spacing="5">
-          <TextBlock FontSize="18" FontWeight="SemiBold" Text="{Binding Feedback}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
+          <TextBlock IsVisible="{Binding !ResultVisible}" FontSize="18" FontWeight="SemiBold" Text="{Binding Feedback}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
+          <TextBlock IsVisible="{Binding ResultVisible}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding ResultTip}"/>
           <TextBlock Classes="muted" Text="{Binding Summary}" TextWrapping="Wrap"/>
         </StackPanel>
-        <TextBlock Grid.Column="1" Classes="accent" FontSize="28" VerticalAlignment="Center" Text="{Binding Accuracy}"
-                   ToolTip.Tip="Доля точных попаданий среди ожидаемых и лишних ударов"/>
+        <TextBlock Grid.Column="1" Classes="accent" FontSize="26" VerticalAlignment="Center" Text="{Binding Accuracy}"
+                   ToolTip.Tip="Доля точных попаданий за всё занятие"/>
+        <Border Grid.Column="2" IsVisible="{Binding Checking}" BorderThickness="1,0,0,0" Padding="14,0,0,0"
+                BorderBrush="{DynamicResource ThemeLineBrush}">
+          <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource ThemePlayBrush}" Text="{Binding Reward}"
+                     VerticalAlignment="Center" MaxWidth="280" TextAlignment="Right" TextWrapping="Wrap"/>
+        </Border>
       </Grid>
     </Border>
     <Border Grid.Row="4" Classes="panel" Padding="16,10">
       <Grid ColumnDefinitions="Auto,Auto,24,Auto,*,Auto" ColumnSpacing="10">
-        <Button Classes="primary" MinWidth="135" Content="{Binding PlayText}" Command="{Binding PlayCommand}" VerticalAlignment="Center"/>
-        <Button Grid.Column="1" Content="Стоп" IsEnabled="{Binding HasSession}" Command="{Binding StopCommand}" VerticalAlignment="Center"/>
-        <TextBlock Grid.Column="3" VerticalAlignment="Center" FontWeight="SemiBold" Text="Темп, BPM"/>
-        <Slider Grid.Column="4" IsEnabled="{Binding CanEdit}" Minimum="48" Maximum="160" TickFrequency="1" IsSnapToTickEnabled="True"
+        <Button Classes="primary" MinWidth="135" IsEnabled="{Binding CanPlay}" Content="{Binding PlayText}" Command="{Binding PlayCommand}" VerticalAlignment="Center"/>
+        <Button Grid.Column="1" Content="{Binding StopText}" IsEnabled="{Binding CanStop}" Command="{Binding StopCommand}" VerticalAlignment="Center"/>
+        <ProgressBar Grid.Column="4" IsVisible="{Binding InProgram}" VerticalAlignment="Center"
+                     Maximum="{Binding StageCount}" Value="{Binding PassedCount, Mode=OneWay}"/>
+        <TextBlock Grid.Column="5" IsVisible="{Binding InProgram}" VerticalAlignment="Center" Text="{Binding PassedText}"/>
+        <TextBlock Grid.Column="3" IsVisible="{Binding !InProgram}" VerticalAlignment="Center" FontWeight="SemiBold" Text="Темп, BPM"/>
+        <Slider Grid.Column="4" IsVisible="{Binding !InProgram}" IsEnabled="{Binding CanEdit}" Minimum="48" Maximum="160" TickFrequency="1" IsSnapToTickEnabled="True"
                 Value="{Binding Bpm, Mode=TwoWay}" VerticalAlignment="Center" AutomationProperties.Name="Темп ритмики"/>
-        <NumericUpDown Grid.Column="5" Width="128" Minimum="48" Maximum="160" Value="{Binding Bpm, Mode=TwoWay}" FormatString="0"
+        <NumericUpDown Grid.Column="5" IsVisible="{Binding !InProgram}" Width="128" Minimum="48" Maximum="160" Value="{Binding Bpm, Mode=TwoWay}" FormatString="0"
                        IsEnabled="{Binding CanEdit}" VerticalAlignment="Center" AutomationProperties.Name="Темп в BPM"/>
       </Grid>
     </Border>

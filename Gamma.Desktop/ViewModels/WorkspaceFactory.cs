@@ -1,10 +1,26 @@
+using Gamma.Core.Primitives;
 using Gamma.Core.Theory;
+using Gamma.Core.Training;
 using Gamma.Data;
 
 namespace Gamma.Desktop.ViewModels;
 
 public static class WorkspaceFactory
 {
+    public static DrillWorkspaceViewModel CreateDrill(TuningEntity tuning, TechniqueDrill drill,
+        int startFret, Func<int, Task> preview)
+    {
+        var notes = drill.Build(tuning, startFret).Select((step, i) =>
+            new PlaybackNote(step.StringIndex, step.Fret, step.Midi, NoteSpelling.Name(step.Midi, false),
+                "", step.Finger, i % 2 == 0 ? "Удар вниз" : "Удар вверх", i % 2 == 0 ? "↓" : "↑")).ToArray();
+        var enabled = notes.Select(n => (n.StringIndex, n.Fret)).ToHashSet();
+        var board = FretboardViewModel.Create(tuning, default, false, null, false, enabled, enabled);
+        board.OnActivate = cell => cell.IsInScale ? preview(cell.Midi) : Task.CompletedTask;
+        var tab = new TabStaffViewModel(tuning, notes, preview);
+        board.SetFingers(notes, tab.CellFingers, showChanges: true);
+        return new(drill, startFret, board, tab);
+    }
+
     public static async Task<PositionWorkspaceViewModel> CreateAsync(
         TheorySession session, WorkspaceRequest request, Func<int, Task> preview, CancellationToken token)
     {

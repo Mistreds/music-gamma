@@ -78,6 +78,7 @@ public sealed class ChordTrainerViewModel : ViewModelBase, IDisposable
     public ReactiveCommand<Unit, Unit> PreviewCommand { get; }
     public ReactiveCommand<Unit, Unit> CheckCommand { get; }
     public ReactiveCommand<Unit, Unit> StrumCommand { get; }
+    public event Action? ChordChecked;
     public event Action<string>? SettingsChanged;
     public GuitarChord? Current => inspected ?? deck.Current;
     public bool Inspecting => inspected != null;
@@ -404,6 +405,7 @@ public sealed class ChordTrainerViewModel : ViewModelBase, IDisposable
             return;
         }
         Result = ChordJudge.Compare(chord, strum);
+        ChordChecked?.Invoke();
         Feedback = StrumFeedback.Describe(chord, Result);
         if (Result.Correct && HasNext && !Timed)
         {
@@ -425,6 +427,7 @@ public sealed class ChordTrainerViewModel : ViewModelBase, IDisposable
         }
         if (++step == chord.Played.Count)
         {
+            ChordChecked?.Invoke();
             Advance();
             Feedback = $"{chord.Symbol} сыгран верно!  {Prompt()}";
         }

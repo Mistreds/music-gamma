@@ -104,11 +104,11 @@ public sealed partial class MainWindowViewModel
         board.SetLabelMode(Degrees);
     }
 
-    private void BindExercise(PositionWorkspaceViewModel next, bool preserve)
+    private void BindExercise(PracticeWorkspaceViewModel next, bool preserve)
     {
         returnPoint = null;
         this.RaisePropertyChanged(nameof(CanReturn));
-        var previous = Workspace?.Tab;
+        var previous = Exercise?.Tab;
         if (previous != null)
         {
             previous.RangeChanged = null;
@@ -129,14 +129,8 @@ public sealed partial class MainWindowViewModel
             next.Highlight(-1);
         };
         Player.SetNotes(tab.ActiveNotes, preserve, preserve && previous != null && Version(previous) != Version(tab));
-        Workspace = next;
-        UpdateLabels();
-        if (Zoom) next.Fretboard.SetZoom(true);
-        CanTranspose = next.Request.PositionId != PositionIds.Neck && (Upper ||
-            TheoryCalculator.CalculateCells(next.Data.Scale, next.Request.Root.PitchClass,
-                next.Request.PositionId + PositionCatalog.Upper, next.Data.Tuning, next.Shape, []).Count > 0);
-        this.RaisePropertyChanged(nameof(CanTranspose));
-        this.RaisePropertyChanged(nameof(Upper));
+        Exercise?.Highlight(-1);
+        Exercise = next;
         next.Highlight(Player.CurrentIndex);
     }
 }

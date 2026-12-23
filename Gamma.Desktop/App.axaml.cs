@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Gamma.Audio;
+using Gamma.Core.Themes;
 using Gamma.Data;
 using Gamma.Desktop.Services;
 using Gamma.Desktop.ViewModels;
@@ -14,6 +15,7 @@ public partial class App : Application
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
+        ThemeManager.Apply(this, ThemeCatalog.DefaultId);
     }
 
     public override void OnFrameworkInitializationCompleted()

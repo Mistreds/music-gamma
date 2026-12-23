@@ -4,6 +4,18 @@
              xmlns:views="using:Gamma.Desktop.Views"
              x:Class="Gamma.Desktop.Views.TabStaffView"
              x:DataType="vm:TabStaffViewModel" x:CompileBindings="True">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.annotation">
+      <Setter Property="FontSize" Value="11"/>
+    </Style>
+    <Style Selector="TextBlock.annotation.stroke">
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="TextBlock.annotation.stroke.now">
+      <Setter Property="Foreground" Value="{DynamicResource ThemePlayBrush}"/>
+    </Style>
+  </UserControl.Styles>
   <Border CornerRadius="10" Background="{DynamicResource ThemePanelBrush}" Padding="8,6,12,6">
     <Grid>
       <TextBlock Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasSteps}"
@@ -32,7 +44,10 @@
               <DataTemplate x:DataType="vm:TabColumnViewModel">
                 <Border Classes="column" Classes.selected="{Binding InRange}" Classes.now="{Binding IsCurrent}">
                   <Grid RowDefinitions="*,*,*,*,*,*,20">
-                    <TextBlock Grid.Row="6" Classes="muted" FontSize="11" Text="{Binding Finger}" HorizontalAlignment="Center"/>
+                    <Border Grid.RowSpan="6" Width="1" HorizontalAlignment="Left" IsVisible="{Binding BarStart}"
+                            Background="{DynamicResource ThemeMutedBrush}" Opacity="0.8"/>
+                    <TextBlock Grid.Row="6" Classes="muted annotation" Classes.stroke="{Binding HasStroke}"
+                               Classes.now="{Binding IsCurrent}" Text="{Binding Annotation}" HorizontalAlignment="Center"/>
                     <TextBlock Grid.Row="6" FontSize="10" Text="{Binding Result}" FontWeight="Bold" Classes="accent" HorizontalAlignment="Right"/>
                     <Button Grid.Row="{Binding StringIndex}" Classes="tabNote" Classes.now="{Binding IsCurrent}"
                             Content="{Binding Label}" Command="{Binding Play}" AutomationProperties.Name="{Binding Hint}"

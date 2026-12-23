@@ -18,6 +18,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IAsyncDisposabl
     private readonly CompositeDisposable subscriptions = [];
     private readonly Subject<Unit> closing = new();
     private PositionWorkspaceViewModel? workspace;
+    private PracticeWorkspaceViewModel? exercise;
     private EditorViewModel? editor;
     private CancellationTokenSource? loading;
     private bool isLoading;
@@ -41,28 +42,46 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IAsyncDisposabl
     {
         this.gateway = gateway;
         Input = new GuitarInputViewModel(playback, inputFactory);
+        Output = new AudioOutputViewModel(playback, Input);
         Player = new PlayerBarViewModel(playback, Input);
-        Rhythm = new RhythmViewModel(playback, Input);
+        Rhythm = new RhythmViewModel(playback, Input, round => gateway?.WriteAsync(
+            (s, ct) => s.Practice.AppendRhythmAsync(round, ct), CancellationToken.None) ?? Task.CompletedTask);
         Chords = new ChordTrainerViewModel(playback, Input);
+        Chords.ChordChecked += () => _ = SaveChordCheckAsync();
+        Output.Fault += reason =>
+        {
+            if (IsSettings) return;
+            if (Player.IsPlaying) Player.Pause();
+            if (Rhythm.Running) Rhythm.Pause();
+            BannerText = reason + " Проверьте выход звука в настройках.";
+        };
         ChordGuideCommand = ReactiveCommand.Create(() =>
         {
             Navigate("chords");
             if (IsChords) Chords.OpenTheory(false);
         });
         Progress = new ProgressViewModel(RecallAsync, RepeatWeak);
+        Profile = new MusicianProfileViewModel(StartProgramAsync, OpenSkillAsync);
+        Rhythm.ProgramsRequested += () =>
+        {
+            Profile.ShowRhythmPrograms();
+            Navigate("profile");
+        };
+        Player.SessionFinished += OnSessionFinished;
         ProgressCommand = ReactiveCommand.CreateFromTask(ShowProgressAsync);
         ReturnCommand = ReactiveCommand.Create(ReturnToExercise);
         Player.Started += OnStartRound;
         Player.RoundFinished += RecordRound;
         Player.StepScored += result =>
         {
-            if (Workspace?.Tab is not { } tab) return;
+            if (Exercise?.Tab is not { } tab) return;
             int column = tab.Start + result.Index;
             if ((uint)column < (uint)tab.Columns.Count) tab.Columns[column].Result = result.Mark;
         };
         Player.ClearScores += () =>
         {
-            if (Workspace?.Tab is { } tab)
+            Reward = "";
+            if (Exercise?.Tab is { } tab)
                 foreach (var column in tab.Columns) column.Result = "";
         };
         ExportSeedCommand = ReactiveCommand.CreateFromTask(ExportSeedAsync);
@@ -75,7 +94,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IAsyncDisposabl
             this.RaisePropertyChanged(nameof(NotesMode));
             UpdateLabels();
         });
-        FragmentCommand = ReactiveCommand.Create(() => Workspace?.Tab.ToggleFragment());
+        FragmentCommand = ReactiveCommand.Create(() => Exercise?.Tab.ToggleFragment());
+        DrillTempoCommand = ReactiveCommand.Create(() => { Player.Bpm = SelectedDrill.Bpm; });
+        DrillLabelCommand = ReactiveCommand.Create<string>(mode => { DrillFingers = mode == "fingers"; });
         ExplainCommand = ReactiveCommand.Create(() =>
         {
             if (Workspace is null) return;
@@ -96,6 +117,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IAsyncDisposabl
 
     public CatalogViewModel Catalog { get; } = new();
     public GuitarInputViewModel Input { get; }
+    public AudioOutputViewModel Output { get; }
     public PlayerBarViewModel Player { get; }
     public RhythmViewModel Rhythm { get; }
     public ChordTrainerViewModel Chords { get; }
@@ -117,6 +139,12 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IAsyncDisposabl
     {
         get => workspace;
         private set => this.RaiseAndSetIfChanged(ref workspace, value);
+    }
+
+    public PracticeWorkspaceViewModel? Exercise
+    {
+        get => exercise;
+        private set => this.RaiseAndSetIfChanged(ref exercise, value);
     }
 
     public EditorViewModel? Editor
@@ -212,6 +240,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IAsyncDisposabl
     public bool IsLibrary => section == "library";
     public bool IsTheory => section == "theory";
     public bool IsPractice => section == "practice";
+    public bool IsDrills => section == "drills";
+    public bool HasPlayer => IsPractice || IsDrills || IsWorkout;
     public bool IsRhythm => section == "rhythm";
     public bool IsChords => section == "chords";
     public bool IsEditor => section == "editor";
@@ -235,18 +265,39 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IAsyncDisposabl
             PendingSection = target;
             return;
         }
-        if (target == "editor" && (Workspace is null || IsLoading))
+        if (target is "editor" or "drills" or "profile" && (Workspace is null || IsLoading))
             return;
-        if (IsPractice)
+        if (target == "workout" && Workout == null) return;
+        if (HasPlayer)
             Player.Pause();
-        if (IsSettings) Input.Stop();
-        if (IsRhythm) Rhythm.Pause();
+        if (IsWorkout) EndProgram();
+        if (IsProfile) profileLoading?.Cancel();
+        if (IsSettings)
+        {
+            Output.Leave();
+            Input.Stop();
+        }
+        if (IsRhythm) Rhythm.Leave();
         if (IsChords) Chords.CloseTheory();
         Progress.Visible = false;
 
+        if (target == "drills")
+        {
+            if (drillWorkspace == null)
+                SetDrill(WorkspaceFactory.CreateDrill(Workspace!.Data.Tuning, SelectedDrill,
+                    Math.Min(DrillStart, LastDrillStart), Player.PreviewAsync));
+            BindExercise(drillWorkspace!, false);
+        }
+        else if (IsDrills && Workspace != null)
+            BindExercise(Workspace, false);
+
         Editor = target == "editor" ? new EditorViewModel(Workspace!) : null;
         section = target;
-        foreach (var name in new[] { nameof(IsLibrary), nameof(IsTheory), nameof(IsPractice), nameof(IsRhythm), nameof(IsChords), nameof(IsEditor), nameof(IsSettings) })
+        if (IsProfile) _ = RefreshProfileAsync();
+        if (IsSettings) _ = Output.RefreshAsync();
+        foreach (var name in new[] { nameof(IsLibrary), nameof(IsTheory), nameof(IsPractice), nameof(IsDrills),
+            nameof(HasPlayer), nameof(IsProfile), nameof(InProfile), nameof(IsWorkout),
+            nameof(IsRhythm), nameof(IsChords), nameof(IsEditor), nameof(IsSettings) })
             this.RaisePropertyChanged(name);
     }
 
@@ -353,10 +404,12 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IAsyncDisposabl
                 initial.Tuning, initial.Intervals, initial.Lessons);
             Chords.Theory.Load(initial.Lessons);
             var settings = initial.Settings;
-            Player.PauseBars = settings.PauseBars;
-            Player.ApplySettings(settings.Bpm, settings.Loop, settings.Metronome, settings.MetronomeEighths, settings.MusicVolume, settings.ClickSounds);
+            Profile.Name = settings.Musician;
+            Player.ApplySettings(settings);
             Input.Restore(settings.Input);
             Input.SettingsChanged += json => _ = SaveSettingAsync("local.input", json);
+            await Output.RestoreAsync(settings.Output);
+            Output.SettingsChanged += json => _ = SaveSettingAsync(UserSettingKeys.Output, json);
             Chords.Restore(settings.Chords);
             Chords.SettingsChanged += json => _ = SaveSettingAsync(UserSettingKeys.Chords, json);
             Simplified = settings.Simplified;
@@ -389,7 +442,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IAsyncDisposabl
         subscriptions.Dispose();
         closing.Dispose();
         loading?.Cancel();
+        profileLoading?.Cancel();
+        Workout?.Dispose();
+        Workout = null;
         Chords.Dispose();
+        Output.Dispose();
         Input.Stop();
         Rhythm.Dispose();
         Player.Dispose();
@@ -399,6 +456,16 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IAsyncDisposabl
 
     private void Subscribe()
     {
+        subscriptions.Add(Observable.Interval(TimeSpan.FromMinutes(1)).Subscribe(_ => UiThread.Run(() =>
+        {
+            if (IsProfile) Profile.RefreshExperienceIfDue(DateTimeOffset.UtcNow);
+        })));
+        subscriptions.Add(this.WhenAnyValue(x => x.Profile.Name)
+            .Skip(1)
+            .TakeUntil(closing)
+            .Throttle(TimeSpan.FromMilliseconds(300))
+            .Subscribe(name => _ = SaveSettingAsync(UserSettingKeys.Musician, name.Trim())));
+
         subscriptions.Add(this.WhenAnyValue(x => x.ThemeId)
             .Skip(1)
             .Subscribe(id =>
@@ -410,19 +477,15 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IAsyncDisposabl
 
         subscriptions.Add(this.WhenAnyValue(x => x.Player.Bpm)
             .Skip(1)
+            .Where(_ => !Player.Guided)
             .TakeUntil(closing)
             .Throttle(TimeSpan.FromMilliseconds(300))
             .Subscribe(bpm => _ = SaveSettingAsync(
                 UserSettingKeys.Bpm,
                 ((int)Math.Round(bpm)).ToString(CultureInfo.InvariantCulture))));
 
-        subscriptions.Add(this.WhenAnyValue(x => x.Player.MusicVolumePercent)
-            .Skip(1)
-            .TakeUntil(closing)
-            .Throttle(TimeSpan.FromMilliseconds(300))
-            .Subscribe(volume => _ = SaveSettingAsync(
-                UserSettingKeys.MusicVolume,
-                (volume / 100d).ToString(CultureInfo.InvariantCulture))));
+        SubscribeVolume(this.WhenAnyValue(x => x.Player.MusicVolumePercent), UserSettingKeys.MusicVolume);
+        SubscribeVolume(this.WhenAnyValue(x => x.Player.ClickVolumePercent), UserSettingKeys.ClickVolume);
 
         subscriptions.Add(this.WhenAnyValue(x => x.Player.PauseBars)
             .Skip(1)
@@ -430,6 +493,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IAsyncDisposabl
 
         subscriptions.Add(this.WhenAnyValue(x => x.Player.Loop)
             .Skip(1)
+            .Where(_ => !Player.Guided)
             .Subscribe(loop => _ = SaveSettingAsync(UserSettingKeys.Loop, loop ? "true" : "false")));
 
         subscriptions.Add(this.WhenAnyValue(x => x.Player.MetronomeDivisionIndex)
@@ -437,6 +501,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IAsyncDisposabl
             .Subscribe(index => _ = SaveSettingAsync(UserSettingKeys.MetronomeEighths, index == 1 ? "true" : "false")));
         subscriptions.Add(this.WhenAnyValue(x => x.Player.Metronome)
             .Skip(1)
+            .Where(_ => !Player.Guided)
             .Subscribe(metronome => _ = SaveSettingAsync(UserSettingKeys.Metronome, metronome ? "true" : "false")));
 
         subscriptions.Add(this.WhenAnyValue(x => x.Player.ClickSoundsCsv)
@@ -444,7 +509,15 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IAsyncDisposabl
             .Subscribe(sounds => _ = SaveSettingAsync(UserSettingKeys.ClickSounds, sounds)));
 
         subscriptions.Add(this.WhenAnyValue(x => x.Player.CurrentIndex)
-            .Subscribe(index => Workspace?.Highlight(index)));
+            .Subscribe(index => Exercise?.Highlight(index)));
+    }
+
+    private void SubscribeVolume(IObservable<double> changes, string key)
+    {
+        subscriptions.Add(changes.Skip(1)
+            .TakeUntil(closing)
+            .Throttle(TimeSpan.FromMilliseconds(300))
+            .Subscribe(volume => _ = SaveSettingAsync(key, (volume / 100d).ToString(CultureInfo.InvariantCulture))));
     }
 
     private void ChangeExercise()
@@ -491,7 +564,15 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IAsyncDisposabl
     private void ApplyWorkspace(PositionWorkspaceViewModel next, bool preservePosition)
     {
         SetSelectors(next.Request);
-        BindExercise(next, preservePosition);
+        Workspace = next;
+        UpdateLabels();
+        if (Zoom) next.Fretboard.SetZoom(true);
+        CanTranspose = next.Request.PositionId != PositionIds.Neck && (Upper ||
+            TheoryCalculator.CalculateCells(next.Data.Scale, next.Request.Root.PitchClass,
+                next.Request.PositionId + PositionCatalog.Upper, next.Data.Tuning, next.Shape, []).Count > 0);
+        this.RaisePropertyChanged(nameof(CanTranspose));
+        this.RaisePropertyChanged(nameof(Upper));
+        if (!IsDrills) BindExercise(next, preservePosition);
         BannerText = "";
     }
 

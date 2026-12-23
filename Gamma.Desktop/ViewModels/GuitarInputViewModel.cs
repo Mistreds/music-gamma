@@ -31,7 +31,7 @@ public sealed class GuitarInputViewModel : ViewModelBase
     public GuitarInputViewModel(ITabPlayback output, Func<IGuitarCapture>? factory = null)
     {
         this.output = output;
-        this.factory = factory ?? (() => new GuitarCapture(UseAsio));
+        this.factory = factory ?? (() => output.Devices?.CreateCapture(UseAsio) ?? new GuitarCapture(UseAsio));
         RefreshCommand = ReactiveCommand.CreateFromTask(RefreshAsync);
         TestCommand = ReactiveCommand.CreateFromTask(async () =>
         {
@@ -162,7 +162,7 @@ public sealed class GuitarInputViewModel : ViewModelBase
         try
         {
             if (run != generation) return;
-            var channels = await Task.Run(() => GuitarCapture.AsioChannels(selected));
+            var channels = await Task.Run(() => output.Devices?.GetChannels(selected).Inputs ?? GuitarCapture.AsioChannels(selected));
             if (run != generation) return;
             if (channel >= channels.Length) { channel = 0; Delay = 0; }
             SetChannels(channels);
@@ -181,7 +181,7 @@ public sealed class GuitarInputViewModel : ViewModelBase
         try
         {
             int run = generation;
-            var list = UseAsio ? GuitarCapture.AsioDrivers() : await Task.Run(GuitarCapture.Devices);
+            var list = UseAsio ? output.Devices?.AsioDrivers() ?? GuitarCapture.AsioDrivers() : await Task.Run(GuitarCapture.Devices);
             if (run != generation) return;
             SetDevices(list);
             Message = $"Найдено входов · {list.Length}. При смене устройства повторите калибровку.";
@@ -281,6 +281,11 @@ public sealed class GuitarInputViewModel : ViewModelBase
         int run = generation;
         await output.PlaySessionAsync();
         if (run != generation) return;
+        if (!output.OutputAvailable)
+        {
+            Message = "Не удалось воспроизвести щелчок. Проверьте выход звука.";
+            return;
+        }
         calibration = GuitarCapture.Now + .01;
         output.PreviewClick("beep");
         await Task.Delay(600);

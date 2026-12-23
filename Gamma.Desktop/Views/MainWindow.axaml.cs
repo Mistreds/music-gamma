@@ -99,8 +99,24 @@ public partial class MainWindow : Window
             e.Handled = true;
             return;
         }
-        if (e.Key != Key.Space || e.KeyModifiers != KeyModifiers.None || (!model.IsPractice && !model.IsRhythm) ||
-            model.Progress.Visible || (model.IsPractice && model.Workspace?.Tab.Selecting == true) ||
+        if (model.IsRhythm && model.Rhythm.InProgram && e.Key == Key.Escape)
+        {
+            model.Navigate("profile");
+            e.Handled = true;
+            return;
+        }
+        if (model.Workout is { } workout)
+        {
+            if (e.Key == Key.Escape)
+            {
+                model.Navigate("profile");
+                e.Handled = true;
+                return;
+            }
+            if (workout.Busy || workout.ResultVisible) return;
+        }
+        if (e.Key != Key.Space || e.KeyModifiers != KeyModifiers.None || (!model.HasPlayer && !model.IsRhythm) ||
+            model.Progress.Visible || (model.HasPlayer && model.Exercise?.Tab.Selecting == true) ||
             model.IsLoading || model.ConfirmLeave)
             return;
 

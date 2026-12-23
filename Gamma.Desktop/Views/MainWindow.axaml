@@ -3,18 +3,17 @@
         xmlns:vm="using:Gamma.Desktop.ViewModels"
         xmlns:views="using:Gamma.Desktop.Views"
         x:Class="Gamma.Desktop.Views.MainWindow" x:DataType="vm:MainWindowViewModel"
-        x:CompileBindings="True" Title="Gamma" Width="1280" Height="800" MinWidth="960" MinHeight="640">
+        x:CompileBindings="True" Title="Грифон" Icon="/Assets/griffin.png"
+        Width="1280" Height="800" MinWidth="960" MinHeight="640">
   <Grid>
     <Grid IsEnabled="{Binding !ConfirmLeave}" ColumnDefinitions="Auto,*">
       <Border Classes="sidebar" Background="{DynamicResource ThemePanelBrush}" BorderBrush="{DynamicResource ThemeLineBrush}"
               BorderThickness="0,0,1,0">
-        <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,*,Auto" RowSpacing="5" IsEnabled="{Binding !IsSaving}">
-          <StackPanel Orientation="Horizontal" Spacing="11" Margin="6,2,0,22">
-            <Border Width="34" Height="34" CornerRadius="9" Background="{DynamicResource ThemeAccentBrush}">
-              <PathIcon Width="23" Height="23" Foreground="{DynamicResource ThemeAccentInkBrush}"
-                        Data="M0 11H3V13H0Z M5 6H7V18H5Z M9 1H11V23H9Z M13 5H15V19H13Z M17 8H19V16H17Z M21 11H24V13H21Z"/>
-            </Border>
-            <TextBlock Classes="brand" VerticalAlignment="Center" FontWeight="Bold" FontSize="18" LetterSpacing="1.8" Text="GAMMA"/>
+        <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,*,Auto,Auto" RowSpacing="5" IsEnabled="{Binding !IsSaving}">
+          <StackPanel Orientation="Horizontal" Spacing="8" Margin="2,0,0,18">
+            <Image Width="42" Height="42" Source="/Assets/griffin.png" RenderOptions.BitmapInterpolationMode="HighQuality"
+                   ToolTip.Tip="Грифон"/>
+            <TextBlock Classes="brand" VerticalAlignment="Center" FontWeight="Bold" FontSize="18" LetterSpacing="1.6" Text="ГРИФОН"/>
           </StackPanel>
           <Button Grid.Row="1" Classes="nav" Classes.selected="{Binding IsLibrary}" ToolTip.Tip="Библиотека"
                   AutomationProperties.Name="Библиотека" Command="{Binding NavigateCommand}" CommandParameter="library">
@@ -37,28 +36,42 @@
               <TextBlock Text="Тренажёр" VerticalAlignment="Center"/>
             </StackPanel>
           </Button>
-          <Button Grid.Row="4" Classes="nav" Classes.selected="{Binding IsRhythm}" ToolTip.Tip="Ритмика"
+          <Button Grid.Row="4" Classes="nav" Classes.selected="{Binding IsDrills}" ToolTip.Tip="Упражнения"
+                  IsEnabled="{Binding !IsLoading}" AutomationProperties.Name="Упражнения" Command="{Binding NavigateCommand}" CommandParameter="drills">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <PathIcon Data="F1 M0 3H24V5H0Z M0 11H24V13H0Z M0 19H24V21H0Z M5 16A4 4 0 1 1 5 24A4 4 0 1 1 5 16Z M12 8A4 4 0 1 1 12 16A4 4 0 1 1 12 8Z M19 0A4 4 0 1 1 19 8A4 4 0 1 1 19 0Z"/>
+              <TextBlock Text="Упражнения" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+          <Button Grid.Row="5" Classes="nav" Classes.selected="{Binding IsRhythm}" ToolTip.Tip="Ритмика"
                   AutomationProperties.Name="Ритмика" Command="{Binding NavigateCommand}" CommandParameter="rhythm">
             <StackPanel Orientation="Horizontal" Spacing="12">
               <PathIcon Data="M6 4L21 1V16A4 3 0 1 1 19 13.4V6L8 8.2V19A4 3 0 1 1 6 16.4Z"/>
               <TextBlock Text="Ритмика" VerticalAlignment="Center"/>
             </StackPanel>
           </Button>
-          <Button Grid.Row="5" Classes="nav" Classes.selected="{Binding IsChords}" ToolTip.Tip="Аккорды"
+          <Button Grid.Row="6" Classes="nav" Classes.selected="{Binding IsChords}" ToolTip.Tip="Аккорды"
                   AutomationProperties.Name="Аккорды" Command="{Binding NavigateCommand}" CommandParameter="chords">
             <StackPanel Orientation="Horizontal" Spacing="12">
               <PathIcon Data="F1 M3 2H5V22H3Z M11 2H13V22H11Z M19 2H21V22H19Z M3 3H21V5H3Z M3 11H21V12H3Z M3 19H21V20H3Z M1 15A3 3 0 1 1 7 15A3 3 0 1 1 1 15Z M9 8A3 3 0 1 1 15 8A3 3 0 1 1 9 8Z M17 15A3 3 0 1 1 23 15A3 3 0 1 1 17 15Z"/>
               <TextBlock Text="Аккорды" VerticalAlignment="Center"/>
             </StackPanel>
           </Button>
-          <Button Grid.Row="6" Classes="nav" Classes.selected="{Binding IsEditor}" ToolTip.Tip="Редактор"
+          <Button Grid.Row="7" Classes="nav" Classes.selected="{Binding IsEditor}" ToolTip.Tip="Редактор"
                   AutomationProperties.Name="Редактор" Command="{Binding NavigateCommand}" CommandParameter="editor">
             <StackPanel Orientation="Horizontal" Spacing="12">
               <PathIcon Data="M1 23L3 16L17 2Q19 0 21 2L22 3Q24 5 22 7L8 21Z M4 20L7 19L18 8L15 5L5 16Z"/>
               <TextBlock Text="Редактор" VerticalAlignment="Center"/>
             </StackPanel>
           </Button>
-          <Button Grid.Row="8" Classes="nav" Classes.selected="{Binding IsSettings}" ToolTip.Tip="Настройки"
+          <Button Grid.Row="9" Classes="nav" Classes.selected="{Binding InProfile}" ToolTip.Tip="Мой профиль и программы"
+                  IsEnabled="{Binding !IsLoading}" AutomationProperties.Name="Мой профиль" Command="{Binding NavigateCommand}" CommandParameter="profile">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <PathIcon Data="M12 1A5 5 0 1 1 12 11A5 5 0 1 1 12 1 M12 3A3 3 0 1 1 12 9A3 3 0 1 1 12 3 M2 23V20Q2 13 12 13Q22 13 22 20V23Z M4 21H20V20Q20 15 12 15Q4 15 4 20Z"/>
+              <TextBlock Text="Мой профиль" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+          <Button Grid.Row="10" Classes="nav" Classes.selected="{Binding IsSettings}" ToolTip.Tip="Настройки"
                   AutomationProperties.Name="Настройки" Command="{Binding NavigateCommand}" CommandParameter="settings">
             <StackPanel Orientation="Horizontal" Spacing="12">
               <PathIcon Data="M1 5H6V2H12V5H23V7H12V10H6V7H1Z M8 4V8H10V4Z M1 17H13V14H19V17H23V19H19V22H13V19H1Z M15 16V20H17V16Z"/>
@@ -69,14 +82,17 @@
       </Border>
       <Grid Grid.Column="1" RowDefinitions="Auto,*">
         <Grid IsVisible="{Binding HasBanner}" ColumnDefinitions="*,Auto" Background="{DynamicResource ThemeGlowBrush}" Margin="8">
-          <TextBlock Classes="warning" Margin="10,6" VerticalAlignment="Center" Text="{Binding BannerText}"/>
+          <TextBlock Classes="warning" Margin="10,6" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding BannerText}"/>
           <Button Grid.Column="1" Classes="chip" Content="Закрыть" IsVisible="{Binding !RefreshRequired}" Command="{Binding DismissCommand}"/>
           <Button Grid.Column="1" Content="Обновить" IsVisible="{Binding RefreshRequired}" Command="{Binding RefreshCommand}"/>
         </Grid>
         <Grid Grid.Row="1" IsEnabled="{Binding !RefreshRequired}">
           <views:CatalogView IsVisible="{Binding IsLibrary}"/>
           <views:TheoryView IsVisible="{Binding IsTheory}"/>
-          <views:PositionWorkspaceView IsVisible="{Binding IsPractice}"/>
+          <views:PositionWorkspaceView IsVisible="{Binding HasPlayer}"/>
+          <Panel IsVisible="{Binding IsProfile}">
+            <views:MusicianProfileView DataContext="{Binding Profile}"/>
+          </Panel>
           <Panel IsVisible="{Binding IsRhythm}">
             <views:RhythmView DataContext="{Binding Rhythm}"/>
           </Panel>

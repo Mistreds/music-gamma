@@ -113,8 +113,12 @@ public sealed class TabColumnViewModel(PlaybackNote note, Func<Task> activate) :
 {
     private bool current;
     private bool selected;
+    private bool barStart;
     private string result = "";
     public string Finger => note.Fret == 0 ? "0" : note.FingerText;
+    public string Annotation => Finger + note.Stroke;
+    public bool HasStroke => note.Stroke.Length > 0;
+    public bool BarStart { get => barStart; set => this.RaiseAndSetIfChanged(ref barStart, value); }
     public string Result
     {
         get => result;
@@ -135,7 +139,8 @@ public sealed class TabColumnViewModel(PlaybackNote note, Func<Task> activate) :
     public int StringIndex => note.StringIndex;
     public string Label => note.Fret.ToString(CultureInfo.InvariantCulture);
     private string FingerHint => note.Fret == 0 ? "открытая" : $"палец {Finger}";
-    public string Hint => $"{note.Pitch} · {(note.Degree.Length > 0 ? note.Degree : "вне гаммы")} · " +
+    private string DegreeHint => HasStroke ? "" : (note.Degree.Length > 0 ? note.Degree : "вне гаммы") + " · ";
+    public string Hint => $"{note.Pitch} · {DegreeHint}" +
         $"{note.StringIndex + 1}-я струна · лад {note.Fret} · {FingerHint} {note.Movement}{Description}";
     public ReactiveCommand<Unit, Unit> Play { get; } = ReactiveCommand.CreateFromTask(activate);
     public bool IsCurrent
@@ -148,10 +153,10 @@ public sealed class TabColumnViewModel(PlaybackNote note, Func<Task> activate) :
 public sealed partial class TabStaffViewModel : ViewModelBase
 {
     private readonly TuningEntity tuning;
-    private readonly RootEntity root;
+    private readonly RootEntity? root;
     private readonly IReadOnlyList<string> strings;
     private readonly Action? changed;
-    private ScaleEntity scale;
+    private ScaleEntity? scale;
     private IReadOnlyList<TabEvent> generated = [];
     private bool custom;
     private string error = "";
@@ -159,12 +164,22 @@ public sealed partial class TabStaffViewModel : ViewModelBase
     private IReadOnlyList<PlaybackNote> notes = [];
 
     public TabStaffViewModel(TuningEntity tuning, RootEntity root, ScaleEntity scale, Func<int, Task> preview,
-        Action? changed = null)
+        Action? changed = null) : this(tuning, preview)
     {
-        this.tuning = tuning;
         this.root = root;
         this.scale = scale;
         this.changed = changed;
+    }
+
+    public TabStaffViewModel(TuningEntity tuning, IReadOnlyList<PlaybackNote> drill, Func<int, Task> preview)
+        : this(tuning, preview)
+    {
+        Notes = drill;
+    }
+
+    private TabStaffViewModel(TuningEntity tuning, Func<int, Task> preview)
+    {
+        this.tuning = tuning;
         Preview = preview;
         strings = tuning.Strings.OrderBy(s => s.StringIndex).Select(s => s.StringId).ToArray();
         AddStepCommand = ReactiveCommand.Create(Add);
@@ -183,9 +198,10 @@ public sealed partial class TabStaffViewModel : ViewModelBase
     public ReactiveCommand<Unit, Unit> ClearCommand { get; }
     public bool IsEdited { get; private set; }
     public IReadOnlyList<TabColumnViewModel> Columns { get; private set; } = [];
-    public double StaffWidth => Columns.Count * 30;
+    public double StaffWidth => Columns.Count * (root == null ? 31 : 30);
     public bool HasSteps => Notes.Count != 0;
-    public string SourceLabel => IsCustom ? "Своя табулатура" : "Авто";
+    public bool HasRanges => root != null && !IsCustom;
+    public string SourceLabel => root == null ? "Палец и штрих ↓↑" : IsCustom ? "Своя табулатура" : "Авто";
     public string Progress => CurrentIndex < 0 ? $"Нот в проходе · {ActiveNotes.Count}" : $"Нота {CurrentIndex - Start + 1} из {ActiveNotes.Count}";
     public string Error
     {
@@ -199,6 +215,7 @@ public sealed partial class TabStaffViewModel : ViewModelBase
         {
             this.RaiseAndSetIfChanged(ref custom, value);
             this.RaisePropertyChanged(nameof(SourceLabel));
+            this.RaisePropertyChanged(nameof(HasRanges));
         }
     }
 
@@ -308,6 +325,7 @@ public sealed partial class TabStaffViewModel : ViewModelBase
 
     private void Publish()
     {
+        if (root == null || scale == null) return;
         CurrentIndex = -1;
         for (var i = 0; i < Steps.Count; i++)
             Steps[i].Index = i;
